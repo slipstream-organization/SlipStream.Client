@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import type { RaceReport, RaceWeekendResult } from '../../shared/model/types';
-import { DRIVER_BY_CODE, TEAM_BY_ID } from '../../shared/mock/season';
+import { driverDisplay } from '../../shared/api/standings';
 import { cn, formatLapTime } from '../../shared/lib/utils';
 import { StintBar } from './tyres';
 import { dim, useFocus } from './focus';
@@ -55,8 +55,7 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
       </div>
       <ol>
         {result.race.map((r) => {
-          const d = DRIVER_BY_CODE[r.driverCode];
-          const team = TEAM_BY_ID[d.teamId];
+          const d = driverDisplay({ id: r.driverCode, teamId: r.teamId });
           const gained = r.position ? r.grid - r.position : 0;
           const stops = report.pitStops.filter((p) => p.driverCode === r.driverCode);
           const isOpen = open === r.driverCode;
@@ -81,7 +80,7 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
                   {r.position === null ? '' : gained > 0 ? `▲${gained}` : gained < 0 ? `▼${-gained}` : '—'}
                 </span>
                 <span className="flex min-w-0 items-center gap-3">
-                  <span aria-hidden className="h-7 w-1 shrink-0" style={{ background: team.color }} />
+                  <span aria-hidden className="h-7 w-1 shrink-0" style={{ background: d.color }} />
                   <span className="min-w-0 leading-tight">
                     <span className="block truncate font-semibold">
                       <span className="hidden sm:inline">{d.firstName} </span>
@@ -92,11 +91,11 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
                         </span>
                       )}
                     </span>
-                    <span className="block truncate text-sm text-muted">{team.name}</span>
+                    <span className="block truncate text-sm text-muted">{d.teamName}</span>
                   </span>
                 </span>
                 <span className="hidden md:block">
-                  <Spark positions={report.positions[r.driverCode]} total={result.race.length} color={team.color} />
+                  {report.positions[r.driverCode] && <Spark positions={report.positions[r.driverCode]} total={result.race.length} color={d.color} />}
                 </span>
                 <span className="text-right leading-tight">
                   <span className="block digits font-semibold">{r.position === null ? `Коло ${r.laps}` : r.time}</span>

@@ -12,6 +12,19 @@ import { mulberry32 } from '../../shared/lib/utils';
 
 export const MAX_PER_RACE = POINTS[0];
 
+/** Season facts from the API (GET /v1/seasons/current + calendar); each falls back to the local mock. */
+export interface SeasonInput {
+  /** rounds still to race, in order */
+  remaining?: RaceEvent[];
+  /** all non-testing rounds of the season */
+  totalRounds?: number;
+  /** race points for P1, P2, … */
+  points?: number[];
+}
+
+const remainingOf = (season: SeasonInput, now: number) => season.remaining ?? RACES.filter((r) => !isCompleted(r, now));
+const pointsOf = (season: SeasonInput) => (season.points?.length ? season.points : POINTS);
+
 export type TitleStatus = 'champion' | 'leader' | 'alive' | 'out';
 
 export interface TitleChance {
@@ -31,16 +44,20 @@ export interface TitleMaths {
   remaining: RaceEvent[];
   maxRemaining: number;
   leader: StandingRow;
+  /** points for a win this season */
+  maxPerRace: number;
   drivers: TitleChance[];
   decided: boolean;
   /** lead over P2 the leader needs after the next race to clinch the title there */
   clinchLead?: number;
 }
 
-export function titleMaths(table: StandingRow[], history: StandingsHistory, now = Date.now()): TitleMaths {
-  const remaining = RACES.filter((r) => !isCompleted(r, now));
+export function titleMaths(table: StandingRow[], history: StandingsHistory, season: SeasonInput = {}, now = Date.now()): TitleMaths {
+  const remaining = remainingOf(season, now);
   const R = remaining.length;
-  const maxRemaining = R * MAX_PER_RACE;
+  const maxPerRace = pointsOf(season)[0];
+  const totalRounds = season.totalRounds ?? RACES.length;
+  const maxRemaining = R * maxPerRace;
   const leader = table[0];
 
   const canCatch = (row: StandingRow) => {
@@ -53,8 +70,8 @@ export function titleMaths(table: StandingRow[], history: StandingsHistory, now 
     const n = history.rounds.length;
     for (let j = 0; j < n; j++) {
       const lead = Math.max(...Object.values(history.series).map((s) => s.points[j]));
-      const rem = RACES.length - (j + 1);
-      if (history.series[code].points[j] + rem * MAX_PER_RACE < lead) return history.rounds[j].label;
+      const rem = totalRounds - (j + 1);
+      if (history.series[code].points[j] + rem * maxPerRace < lead) return history.rounds[j].label;
     }
     return history.rounds[n - 1]?.label;
   };
@@ -78,9 +95,10 @@ export function titleMaths(table: StandingRow[], history: StandingsHistory, now 
     remaining,
     maxRemaining,
     leader,
+    maxPerRace,
     drivers,
     decided,
-    clinchLead: !decided && R > 0 ? (R - 1) * MAX_PER_RACE + 1 : undefined,
+    clinchLead: !decided && R > 0 ? (R - 1) * maxPerRace + 1 : undefined,
   };
 }
 
@@ -122,14 +140,16 @@ function form(now: number) {
   return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v / max]));
 }
 
-export function titleForecast(table: StandingRow[], now = Date.now()): TitleForecast {
-  const remaining = RACES.filter((r) => !isCompleted(r, now));
+export function titleForecast(table: StandingRow[], season: SeasonInput = {}, now = Date.now()): TitleForecast {
+  const remaining = remainingOf(season, now);
   const R = remaining.length;
+  const points = pointsOf(season);
+  const totalRounds = season.totalRounds ?? RACES.length;
   const codes = table.map((r) => r.id);
   const n = codes.length;
   const f = form(now);
   const strength = codes.map((c) => DRIVER_PACE[c] + 0.06 * f[c]);
-  const rand = mulberry32(2026 * 31 + RACES.length - R);
+  const rand = mulberry32(2026 * 31 + totalRounds - R);
 
   const finals = codes.map(() => new Float32Array(SIMS));
   const titles = new Float64Array(n);
@@ -151,14 +171,14 @@ export function titleForecast(table: StandingRow[], now = Date.now()): TitleFore
     for (let k = 0; k < R; k++) {
       for (let i = 0; i < n; i++) score[i] = rand() < DNF ? -1 : strength[i] + gauss(rand) * 0.045;
       order.sort((a, b) => score[b] - score[a]);
-      for (let p = 0; p < POINTS.length; p++) {
+      for (let p = 0; p < points.length && p < n; p++) {
         const i = order[p];
         if (score[i] < 0) break; // everyone behind retired
-        pts[i] += POINTS[p];
+        pts[i] += points[p];
         if (p === 0) wins[i] += 1;
       }
       if (settled < 0) {
-        const left = (R - k - 1) * MAX_PER_RACE;
+        const left = (R - k - 1) * points[0];
         const lead = order.slice().sort(rank)[0];
         if (codes.every((_, i) => i === lead || pts[i] + left < pts[lead])) settled = k;
       }

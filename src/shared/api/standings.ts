@@ -4,7 +4,7 @@ import { statsHttp } from './http';
 
 /** Backend team ids that differ from the client's TeamId. */
 const TEAM_ALIASES: Record<string, TeamId> = { rb: 'racing_bulls' };
-const teamKey = (id: string) => TEAM_ALIASES[id] ?? id;
+export const teamKey = (id: string) => TEAM_ALIASES[id] ?? id;
 
 /** Row of GET /v1/seasons/{season}/standings/{drivers|constructor}. */
 interface StandingRowDto {
@@ -110,7 +110,7 @@ export interface DriverDisplay {
 
 const FALLBACK_COLOR = '#888888';
 
-export function driverDisplay(row: StandingRow): DriverDisplay {
+export function driverDisplay(row: Pick<StandingRow, 'id' | 'name' | 'teamId' | 'teamName'>): DriverDisplay {
   const driver = DRIVER_BY_CODE[row.id];
   const apiTeam = row.teamId && TEAM_BY_ID[row.teamId as TeamId] ? (row.teamId as TeamId) : undefined;
   const teamId = apiTeam ?? driver?.teamId;

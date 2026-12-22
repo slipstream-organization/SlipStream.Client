@@ -14,9 +14,8 @@ import { StateBlock } from '../../shared/ui/StateBlock';
 import { Button, buttonClass } from '../../shared/ui/Button';
 import { Tag } from '../../shared/ui/Tag';
 import { EASE_OUT, MOTION, stagger } from '../../shared/ui/motion';
-import { DRIVER_BY_CODE, RACES, SEASON, TEAM_BY_ID } from '../../shared/mock/season';
+import { RACES, SEASON } from '../../shared/mock/season';
 import { BOLD_OPTIONS } from '../../shared/mock/game';
-import { generateWeekend } from '../../shared/mock/results';
 import type { NewsItem } from '../../shared/model/types';
 import { formatDateRange } from '../../shared/lib/utils';
 
@@ -91,6 +90,7 @@ export function HomePage() {
 
 function NextRacePoster() {
   const { data: race } = useData(api.nextRace);
+  const { data: season } = useData(api.currentSeason);
   if (!race) return null;
   const circuit = CIRCUITS[race.circuitId];
   const start = raceStart(race);
@@ -114,9 +114,10 @@ function NextRacePoster() {
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: MOTION.base }} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Tag>Наступне Гран-прі</Tag>
             <span className="tnum text-sm text-muted">
-              Етап {race.round} з {RACES.length}
+              Етап {race.round} з {season?.rounds ?? RACES.length}
             </span>
           </motion.div>
+          {season && <SeasonProgress done={season.roundsCompleted} total={season.rounds} className="mt-4 max-w-sm" />}
 
           {/* sized from the longest word so words never break: font = column width / (letters × glyph width) */}
           <div className="mt-4 [container-type:inline-size]">
@@ -209,12 +210,39 @@ function HeroSkeleton() {
   );
 }
 
+/** Season progress from GET /v1/seasons/current: completed rounds out of all non-testing rounds. */
+function SeasonProgress({ done, total, className }: { done: number; total: number; className?: string }) {
+  const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+  return (
+    <div className={className}>
+      <div className="flex justify-between text-xs text-muted">
+        <span>Пройдено етапів</span>
+        <span className="tnum font-semibold text-ink">
+          {done} / {total}
+        </span>
+      </div>
+      <div
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line"
+        role="progressbar"
+        aria-label="Пройдено етапів"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function SeasonOver() {
+  const { data: season } = useData(api.currentSeason);
   return (
     <section className="border-b-2 border-rule">
       <div className="mx-auto max-w-7xl px-4 py-16 md:px-6 md:py-24">
-        <Tag tone="ink">Сезон {SEASON}</Tag>
+        <Tag tone="ink">Сезон {season?.year ?? SEASON}</Tag>
         <h1 className="display-wide mt-4 text-[clamp(2.5rem,8vw,7rem)]">Сезон завершено</h1>
+        {season && <SeasonProgress done={season.roundsCompleted} total={season.rounds} className="mt-6 max-w-sm" />}
         <p className="serif mt-4 max-w-[52ch] text-lg text-muted">Підсумкова таблиця, усі результати і рейтинг прогнозистів лишаються доступними до старту наступного сезону.</p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/standings" className={buttonClass('primary')}>
@@ -232,18 +260,20 @@ function SeasonOver() {
 /* ── 2. Last race as a timing strip ─────────────────────────────────────── */
 
 function TimingStrip({ round, country }: { round: number; country: string }) {
-  const res = generateWeekend(round).race.slice(0, 10);
+  const { data } = useData(() => api.result(round), [round]);
+  if (!data) return null;
+  const res = data.race.slice(0, 10);
   const line = (copy: number) => (
     <div className="flex shrink-0 items-stretch" aria-hidden={copy > 0}>
       <span className="display-narrow flex items-center bg-accent px-4 text-sm text-on-accent">
         R{round} {country}
       </span>
       {res.map((r) => {
-        const d = DRIVER_BY_CODE[r.driverCode];
+        const d = driverDisplay({ id: r.driverCode, teamId: r.teamId });
         return (
           <span key={r.driverCode} className="flex items-center gap-2 border-r border-bg/15 px-4 py-2.5">
             <span className="tnum grid h-6 w-6 place-items-center bg-bg text-xs font-bold text-ink">{r.position ?? '—'}</span>
-            <span aria-hidden className="h-5 w-1" style={{ background: d ? TEAM_BY_ID[d.teamId].color : 'currentColor' }} />
+            <span aria-hidden className="h-5 w-1" style={{ background: d.color }} />
             <span className="font-bold [font-stretch:112%]">{r.driverCode}</span>
             <span className="digits text-xs opacity-75">{r.time}</span>
           </span>

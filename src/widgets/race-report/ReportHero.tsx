@@ -26,7 +26,8 @@ function headline(result: RaceWeekendResult) {
  */
 export function ReportHero({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report: RaceReport }) {
   const circuit = CIRCUITS[ev.circuitId];
-  const order = result.race.map((r) => r.driverCode);
+  // the lap chart can only draw drivers the report has a position trace for
+  const order = result.race.map((r) => r.driverCode).filter((c) => report.positions[c]);
   const facts: [string, string][] = [
     ['Дата', longDate(ev.endDate)],
     ['Траса', circuit?.name ?? ev.city],

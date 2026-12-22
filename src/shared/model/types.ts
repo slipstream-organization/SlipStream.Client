@@ -63,14 +63,20 @@ export interface RaceResultRow {
   time: string; // winner total time, "+gap" or "DNF"
   points: number;
   fastestLap?: boolean;
+  /** team in this very race (API only) */
+  teamId?: string;
+  status?: ResultStatus;
 }
+
+export type ResultStatus = 'finished' | 'dnf' | 'dsq' | 'dns';
 
 export interface QualiRow {
   position: number;
   driverCode: string;
-  q1: string;
+  q1?: string;
   q2?: string;
   q3?: string;
+  teamId?: string;
 }
 
 export interface RaceWeekendResult {
@@ -78,6 +84,17 @@ export interface RaceWeekendResult {
   race: RaceResultRow[];
   qualifying: QualiRow[];
   poleTime: number;
+  /** sprint classification on sprint weekends (API only) */
+  sprint?: RaceResultRow[];
+}
+
+/** GET /v1/seasons/current */
+export interface CurrentSeason {
+  year: number;
+  rounds: number;
+  roundsCompleted: number;
+  pointsSystem: { race: number[]; sprint: number[] };
+  tieBreak: string;
 }
 
 /**

@@ -16,9 +16,24 @@ import { BINGO, PREDICTION_LEADERBOARD } from '../mock/game';
 import { ME } from '../mock/profile';
 import { getConstructorStandings, getDriverStandings } from './standings';
 import { getLastEvent, getNextEvent, getSeasonEvent, getSeasonEvents } from './events';
+import { getCurrentSeason, getRaceResults } from './results';
 
-/** Season the standings are requested for (`/v1/seasons/{season}/...`). */
-const STATS_SEASON = Number(import.meta.env.VITE_STATS_SEASON ?? SEASON);
+/**
+ * Season every `/v1/seasons/{year}/...` request goes to: VITE_STATS_SEASON when set, otherwise the
+ * `year` of GET /v1/seasons/current (asked once per page load), otherwise the mock season.
+ */
+const ENV_SEASON = import.meta.env.VITE_STATS_SEASON ? Number(import.meta.env.VITE_STATS_SEASON) : undefined;
+let seasonYearRequest: Promise<number> | undefined;
+export function seasonYear(): Promise<number> {
+  if (ENV_SEASON) return Promise.resolve(ENV_SEASON);
+  seasonYearRequest ??= getCurrentSeason()
+    .then((s) => s?.year ?? SEASON)
+    .catch(() => {
+      seasonYearRequest = undefined;
+      return SEASON;
+    });
+  return seasonYearRequest;
+}
 
 const SHORT: Record<string, string> = {
   australia: 'AUS', china: 'CHN', japan: 'JPN', miami: 'MIA', canada: 'CAN', monaco: 'MON', barcelona: 'BAR',
@@ -258,20 +273,23 @@ export const api = {
   driverStats: (code: string) => delay(getDriverStats(code), 60),
   driverMedia: (code: string) => delay(driverMedia(code), 60),
   /** Feeds service: GET /v1/seasons/{year}/events */
-  calendar: () => getSeasonEvents(STATS_SEASON),
+  calendar: () => seasonYear().then(getSeasonEvents),
   /** Feeds service: GET /v1/events/next (undefined when the season is over) */
   nextRace: () => getNextEvent(),
   /** Feeds service: GET /v1/events/last */
   lastRace: () => getLastEvent(),
   /** Feeds service: GET /v1/seasons/{year}/events/{round} */
-  race: (round: number) => getSeasonEvent(STATS_SEASON, round),
-  result: (round: number) => delay(getResult(round)),
+  race: (round: number) => seasonYear().then((year) => getSeasonEvent(year, round)),
+  /** Feeds service: GET /v1/seasons/{year}/events/{round}/results (undefined until the race is classified) */
+  result: (round: number) => seasonYear().then((year) => getRaceResults(year, round)),
+  /** Feeds service: GET /v1/seasons/current */
+  currentSeason: () => getCurrentSeason(),
   raceReport: (round: number) => delay(raceReport(round)),
   news: () => delay(NEWS),
   /** Full article by slug; null when it does not exist (the page shows a not-found state). */
   newsArticle: (slug: string) => delay(buildArticle(slug)),
-  driverStandings: () => getDriverStandings(STATS_SEASON),
-  constructorStandings: () => getConstructorStandings(STATS_SEASON),
+  driverStandings: () => seasonYear().then(getDriverStandings),
+  constructorStandings: () => seasonYear().then(getConstructorStandings),
   bingo: () => delay(BINGO.map((c) => ({ ...c, done: !!c.free || (!!c.fulfilledRound && completedRaces().some((r) => r.round === c.fulfilledRound)) }))),
   predictionLeaderboard: () => delay(PREDICTION_LEADERBOARD),
   me: () => delay(ME),

@@ -4,9 +4,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Clapperboard, Film, Gamepad2, Play, Target, Timer } from 'lucide-react';
 import { api, isCompleted, raceStart } from '../../shared/api';
 import { useData } from '../../shared/lib/useData';
-import { DRIVER_BY_CODE, TEAM_BY_ID } from '../../shared/mock/season';
+import { driverDisplay } from '../../shared/api/standings';
 import { HIGHLIGHTS } from '../../shared/mock/content';
-import type { RaceEvent, RaceReport, RaceWeekendResult, SessionKind } from '../../shared/model/types';
+import type { RaceEvent, RaceReport, RaceResultRow, RaceWeekendResult, SessionKind } from '../../shared/model/types';
 import { FocusProvider } from '../../widgets/race-report/focus';
 import { circuitTransition } from '../../widgets/season/model';
 import { ReportHero } from '../../widgets/race-report/ReportHero';
@@ -14,6 +14,8 @@ import { ReportPodium } from '../../widgets/race-report/ReportPodium';
 import { Classification } from '../../widgets/race-report/Classification';
 import { DriverBadge, Flag, Segmented } from '../../shared/ui/atoms';
 import { PageLoader } from '../../shared/ui/WheelLoader';
+import { StateBlock } from '../../shared/ui/StateBlock';
+import { Button } from '../../shared/ui/Button';
 import { fadeUp, stagger } from '../../shared/ui/motion';
 import { TrackOutline } from '../../shared/ui/TrackOutline';
 import { CIRCUITS } from '../../shared/data/circuits';
@@ -48,7 +50,21 @@ export function RacePage() {
       </FocusProvider>
     );
   }
-  if (done) return <PageLoader />;
+  if (done && (result.loading || report.loading)) return <PageLoader label="Завантажуємо результати…" />;
+  if (done) {
+    return (
+      <div>
+        <RaceHero ev={ev} />
+        <div className="mx-auto mt-10 max-w-7xl px-4 md:px-6">
+          {result.error ? (
+            <StateBlock kind="error" title="Не вдалося завантажити результати" description="Перевірте з'єднання й повторіть спробу." action={<Button onClick={result.reload}>Спробувати ще раз</Button>} />
+          ) : (
+            <StateBlock title="Результатів ще немає" description="Етап завершився, але класифікацію ще не опубліковано. Зазирніть трохи пізніше." />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -170,10 +186,11 @@ function VideoPlaceholder({ title, circuitId, duration, small }: { title: string
 
 /* ---------------------------------------------------------------- completed */
 
-type ResultTab = 'race' | 'quali' | 'grid';
+type ResultTab = 'race' | 'sprint' | 'quali' | 'grid';
 
 function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report: RaceReport }) {
   const [tab, setTab] = useState<ResultTab>('race');
+  const sprint = result.sprint?.length ? result.sprint : undefined;
 
   return (
     <>
@@ -187,6 +204,7 @@ function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceW
             onChange={setTab}
             options={[
               { value: 'race', label: 'Гонка' },
+              ...(sprint ? [{ value: 'sprint' as const, label: 'Спринт' }] : []),
               { value: 'quali', label: 'Кваліфікація' },
               { value: 'grid', label: 'Стартова решітка' },
             ]}
@@ -195,7 +213,13 @@ function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceW
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             {tab === 'race' && <Classification result={result} report={report} />}
-            {tab === 'quali' && <QualiTable result={result} />}
+            {tab === 'sprint' && sprint && <SprintTable rows={sprint} />}
+            {tab === 'quali' &&
+              (result.qualifying.length ? (
+                <QualiTable result={result} />
+              ) : (
+                <StateBlock title="Кваліфікації немає" description="Джерело ще не опублікувало результати кваліфікації цього етапу." />
+              ))}
             {tab === 'grid' && <StartingGrid result={result} />}
           </motion.div>
         </AnimatePresence>
@@ -205,19 +229,18 @@ function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceW
   );
 }
 
-function DriverCell({ code }: { code: string }) {
-  const d = DRIVER_BY_CODE[code];
-  const team = TEAM_BY_ID[d.teamId];
+function DriverCell({ code, teamId }: { code: string; teamId?: string }) {
+  const d = driverDisplay({ id: code, teamId });
   return (
     <Link to={`/drivers/${code}`} className="group/drv flex items-center gap-3">
-      <span className="h-8 w-1 rounded-full" style={{ background: team.color }} />
+      <span className="h-8 w-1 rounded-full" style={{ background: d.color }} />
       <DriverBadge code={code} size={28} />
       <div className="leading-tight">
         <div className="font-bold transition-colors group-hover/drv:text-accent-ink">
           <span className="hidden sm:inline">{d.firstName} </span>
           <span className="uppercase">{d.lastName}</span>
         </div>
-        <div className="text-xs text-muted">{team.name}</div>
+        <div className="text-xs text-muted">{d.teamName}</div>
       </div>
     </Link>
   );
@@ -243,9 +266,9 @@ function QualiTable({ result }: { result: RaceWeekendResult }) {
             <motion.tr key={q.driverCode} {...rowAnim(i)} className={cn('border-b border-line/60 transition-colors last:border-0 hover:bg-surface-2', (i === 10 || i === 16) && 'border-t-2 border-t-f1-red/40')}>
               <td className="px-4 py-2.5 font-mono font-bold">{q.position}</td>
               <td className="px-4 py-2.5">
-                <DriverCell code={q.driverCode} />
+                <DriverCell code={q.driverCode} teamId={q.teamId} />
               </td>
-              <td className="px-4 py-2.5 font-mono">{q.q1}</td>
+              <td className="px-4 py-2.5 font-mono">{q.q1 ?? "—"}</td>
               <td className="px-4 py-2.5 font-mono">{q.q2 ?? '—'}</td>
               <td className={cn('px-4 py-2.5 font-mono', i === 0 && 'font-bold text-purple-500')}>{q.q3 ?? '—'}</td>
             </motion.tr>
@@ -256,28 +279,79 @@ function QualiTable({ result }: { result: RaceWeekendResult }) {
   );
 }
 
+function SprintTable({ rows }: { rows: RaceResultRow[] }) {
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full min-w-[620px] text-sm">
+        <thead>
+          <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+            <th className="w-14 px-4 py-3">Поз</th>
+            <th className="px-4 py-3">Пілот</th>
+            <th className="px-4 py-3">Старт</th>
+            <th className="px-4 py-3">Кіл</th>
+            <th className="px-4 py-3">Час</th>
+            <th className="px-4 py-3 text-right">Очки</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <motion.tr key={r.driverCode} {...rowAnim(i)} className={cn('border-b border-line/60 transition-colors last:border-0 hover:bg-surface-2', r.position === null && 'text-muted')}>
+              <td className="px-4 py-2.5 font-mono font-bold">{r.position ?? '—'}</td>
+              <td className="px-4 py-2.5">
+                <DriverCell code={r.driverCode} teamId={r.teamId} />
+              </td>
+              <td className="px-4 py-2.5 font-mono">{r.grid > 0 ? r.grid : 'PL'}</td>
+              <td className="px-4 py-2.5 font-mono">{r.laps}</td>
+              <td className="px-4 py-2.5 font-mono">{r.time}</td>
+              <td className="px-4 py-2.5 text-right font-mono font-bold">{r.points > 0 ? r.points : ''}</td>
+            </motion.tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The actual race grid (penalties included) from the classification; qualifying order as a fallback. */
+function gridSlots(result: RaceWeekendResult) {
+  const lapOf = Object.fromEntries(result.qualifying.map((q) => [q.driverCode, q.q3 ?? q.q2 ?? q.q1]));
+  const fromRace = result.race
+    .filter((r) => r.grid > 0)
+    .sort((a, b) => a.grid - b.grid)
+    .map((r) => ({ code: r.driverCode, slot: r.grid, lap: lapOf[r.driverCode] }));
+  if (fromRace.length) return fromRace;
+  return result.qualifying.map((q) => ({ code: q.driverCode, slot: q.position, lap: q.q3 ?? q.q2 ?? q.q1 }));
+}
+
 function StartingGrid({ result }: { result: RaceWeekendResult }) {
+  const slots = gridSlots(result);
+  const pitLane = result.race.filter((r) => r.grid === 0 && r.status !== 'dns');
   return (
     <div className="card relative overflow-hidden bg-surface-2 p-6 text-ink md:p-10">
       <div className="mx-auto mb-6 h-3 max-w-md [background:repeating-conic-gradient(#fff_0_25%,#111_0_50%)_0_0/12px_12px]" />
       <div className="mx-auto grid max-w-md grid-cols-2 gap-x-10">
-        {result.qualifying.map((q, i) => (
+        {slots.map((s, i) => (
           <motion.div
-            key={q.driverCode}
+            key={s.code}
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.04 }}
             className={cn('relative mb-6 border-x-2 border-t-2 border-ink/80 px-3 pb-2 pt-2', i % 2 ? 'mt-10' : '')}
           >
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-muted">P{q.position}</span>
-              <DriverBadge code={q.driverCode} size={26} />
-              <span className="font-black">{q.driverCode}</span>
+              <span className="font-mono text-xs text-muted">P{s.slot}</span>
+              <DriverBadge code={s.code} size={26} />
+              <span className="font-black">{s.code}</span>
             </div>
-            <div className="mt-1 font-mono text-xs text-muted">{q.q3 ?? q.q2 ?? q.q1}</div>
+            <div className="mt-1 font-mono text-xs text-muted">{s.lap ?? '—'}</div>
           </motion.div>
         ))}
       </div>
+      {pitLane.length > 0 && (
+        <div className="mx-auto mt-2 max-w-md text-xs text-muted">
+          Старт з піт-лейну: <span className="font-mono font-bold text-ink">{pitLane.map((r) => r.driverCode).join(', ')}</span>
+        </div>
+      )}
     </div>
   );
 }

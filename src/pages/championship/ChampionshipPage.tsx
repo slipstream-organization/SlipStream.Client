@@ -2,32 +2,46 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Calculator, Crown, Sparkles } from 'lucide-react';
-import { api } from '../../shared/api';
+import { api, isCompleted } from '../../shared/api';
 import { useData } from '../../shared/lib/useData';
 import { driverPhoto } from '../../shared/lib/media';
 import { DRIVER_BY_CODE, SEASON, TEAM_BY_ID } from '../../shared/mock/season';
-import type { StandingRow, StandingsHistory } from '../../shared/model/types';
+import type { CurrentSeason, RaceEvent, StandingRow, StandingsHistory } from '../../shared/model/types';
 import { DriverBadge, Segmented } from '../../shared/ui/atoms';
 import { Skeleton } from '../../shared/ui/Skeleton';
 import { StateBlock } from '../../shared/ui/StateBlock';
 import { Button } from '../../shared/ui/Button';
 import { cn } from '../../shared/lib/utils';
-import { MAX_PER_RACE, titleForecast, titleMaths, type TitleChance, type TitleMaths } from '../../widgets/title-race/titleModel';
+import { titleForecast, titleMaths, type SeasonInput, type TitleChance, type TitleMaths } from '../../widgets/title-race/titleModel';
 
 type Tab = 'maths' | 'forecast';
+
+/** Remaining rounds from the real calendar, rounds and points system from GET /v1/seasons/current. */
+function seasonInput(calendar: RaceEvent[] | undefined, season: CurrentSeason | undefined): SeasonInput {
+  const rounds = calendar?.filter((e) => !e.testing);
+  return {
+    remaining: rounds?.filter((e) => !isCompleted(e)),
+    totalRounds: season?.rounds ?? rounds?.length,
+    points: season?.pointsSystem.race,
+  };
+}
 
 const OUT_GREY = '#8a8d94';
 
 export function ChampionshipPage() {
   const [tab, setTab] = useState<Tab>('maths');
   const { data, error, reload } = useData(api.driverStandings);
+  const { data: season, loading: seasonLoading } = useData(api.currentSeason);
+  const { data: calendar, loading: calendarLoading } = useData(api.calendar);
+  const input = useMemo(() => seasonInput(calendar, season), [calendar, season]);
+  const year = season?.year ?? SEASON;
   // title maths and the forecast run on the local roster (pace, names) — skip drivers it does not know yet
   const rosterTable = data?.table.filter((r) => DRIVER_BY_CODE[r.id]) ?? [];
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-10 md:px-6">
       <div className="mb-8">
-        <div className="mb-2 text-xs font-bold uppercase tracking-[0.25em] text-accent-ink">{SEASON} Title fight</div>
+        <div className="mb-2 text-xs font-bold uppercase tracking-[0.25em] text-accent-ink">{year} Title fight</div>
         <h1 className="display text-5xl md:text-7xl">Битва за титул</h1>
       </div>
 
@@ -43,12 +57,12 @@ export function ChampionshipPage() {
         />
       </div>
 
-      {!data ? (
+      {!data || seasonLoading || calendarLoading ? (
         error ? <StateBlock kind="error" title="Не вдалося завантажити дані чемпіонату" description="Перевірте з'єднання й повторіть спробу." action={<Button onClick={reload}>Спробувати ще раз</Button>} /> : <div role="status" aria-busy="true" aria-label="Завантаження" className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-72" /></div>
       ) : (
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
-            {tab === 'maths' ? <MathsView table={rosterTable} history={data.history} /> : <ForecastView table={rosterTable} history={data.history} />}
+            {tab === 'maths' ? <MathsView table={rosterTable} history={data.history} season={input} year={year} /> : <ForecastView table={rosterTable} history={data.history} season={input} />}
           </motion.div>
         </AnimatePresence>
       )}
@@ -58,8 +72,8 @@ export function ChampionshipPage() {
 
 /* ---------------------------------------------------------------- maths */
 
-function MathsView({ table, history }: { table: StandingRow[]; history: StandingsHistory }) {
-  const m = useMemo(() => titleMaths(table, history), [table, history]);
+function MathsView({ table, history, season, year }: { table: StandingRow[]; history: StandingsHistory; season: SeasonInput; year: number }) {
+  const m = useMemo(() => titleMaths(table, history, season), [table, history, season]);
   const alive = m.drivers.filter((d) => d.status !== 'out');
   const out = m.drivers.filter((d) => d.status === 'out');
   const scale = m.leader.points + m.maxRemaining;
@@ -68,11 +82,11 @@ function MathsView({ table, history }: { table: StandingRow[]; history: Standing
     <>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Гонок залишилось" value={m.remaining.length} />
-        <Stat label="Очок ще в грі" value={m.maxRemaining} hint={`${MAX_PER_RACE} за перемогу`} />
+        <Stat label="Очок ще в грі" value={m.maxRemaining} hint={`${m.maxPerRace} за перемогу`} />
         <Stat label="У боротьбі" value={`${alive.length} / ${m.drivers.length}`} />
         <Stat label="Відрив лідера" value={table[1] ? `+${m.leader.points - table[1].points}` : '—'} hint={table[1] ? `над ${table[1].id}` : undefined} />
       </div>
-      <ClinchNote m={m} table={table} />
+      <ClinchNote m={m} table={table} year={year} />
 
       <SectionLabel>{m.decided ? 'Чемпіон' : 'Ще можуть стати чемпіоном'}</SectionLabel>
       <div className="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -99,10 +113,10 @@ function MathsView({ table, history }: { table: StandingRow[]; history: Standing
   );
 }
 
-function ClinchNote({ m, table }: { m: TitleMaths; table: StandingRow[] }) {
+function ClinchNote({ m, table, year }: { m: TitleMaths; table: StandingRow[]; year: number }) {
   const next = m.remaining[0];
   let text: string;
-  if (m.decided) text = `${DRIVER_BY_CODE[m.leader.id].lastName} — чемпіон світу ${SEASON}! Наздогнати його вже неможливо.`;
+  if (m.decided) text = `${DRIVER_BY_CODE[m.leader.id].lastName} — чемпіон світу ${year}! Наздогнати його вже неможливо.`;
   else if (!next || m.clinchLead === undefined || !table[1]) return null;
   else {
     const lead = m.leader.points - table[1].points;
@@ -110,8 +124,8 @@ function ClinchNote({ m, table }: { m: TitleMaths; table: StandingRow[] }) {
     const name = DRIVER_BY_CODE[m.leader.id].lastName;
     const rival = table[1].id;
     text =
-      need > MAX_PER_RACE
-        ? `У ${next.country} титул ще не вирішиться: навіть за ідеального сценарію відрив лідера не перевищить ${MAX_PER_RACE * (m.remaining.length - 1)} очок.`
+      need > m.maxPerRace
+        ? `У ${next.country} титул ще не вирішиться: навіть за ідеального сценарію відрив лідера не перевищить ${m.maxPerRace * (m.remaining.length - 1)} очок.`
         : need > 0
           ? `${name} може оформити титул уже в ${next.country}: потрібен відрив ${m.clinchLead}+ очок після гонки — тобто набрати на ${need} більше, ніж ${rival}.`
           : `${name} оформить титул уже в ${next.country}, якщо втратить на ${rival} не більше ${-need} ${-need === 1 ? 'очка' : 'очок'} (потрібен відрив ${m.clinchLead}+ після гонки).`;
@@ -204,10 +218,10 @@ function ReachBar({ points, max, leader, scale, color, out }: { points: number; 
 
 /* ---------------------------------------------------------------- forecast */
 
-function ForecastView({ table, history }: { table: StandingRow[]; history: StandingsHistory }) {
-  const f = useMemo(() => titleForecast(table), [table]);
+function ForecastView({ table, history, season }: { table: StandingRow[]; history: StandingsHistory; season: SeasonInput }) {
+  const f = useMemo(() => titleForecast(table, season), [table, season]);
   // mathematically alive drivers never show a flat 0% / 100%, however unlikely the simulations make it
-  const alive = useMemo(() => new Set(titleMaths(table, history).drivers.filter((d) => d.status !== 'out').map((d) => d.code)), [table, history]);
+  const alive = useMemo(() => new Set(titleMaths(table, history, season).drivers.filter((d) => d.status !== 'out').map((d) => d.code)), [table, history, season]);
   const pct = (p: number, code?: string) => formatChance(p, alive.size > 1 && code !== undefined && alive.has(code));
   const current = Object.fromEntries(table.map((r) => [r.id, r]));
   const fav = f.drivers.reduce((a, b) => (b.title > a.title ? b : a));

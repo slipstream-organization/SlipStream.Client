@@ -81,7 +81,7 @@ function toRaceEvent(dto: EventDto): RaceEvent {
 }
 
 /** 404 = "no such event" — everything else is a real error the page should show. */
-async function orUndefined<T>(request: Promise<{ data: T }>): Promise<T | undefined> {
+export async function orUndefined<T>(request: Promise<{ data: T }>): Promise<T | undefined> {
   try {
     return (await request).data;
   } catch (e) {
