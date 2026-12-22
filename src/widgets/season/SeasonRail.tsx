@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import type { RaceEvent } from '../../shared/model/types';
 import { cn } from '../../shared/lib/utils';
 import { placeUa } from '../../shared/mock/placesUa';
-import { podiumOf, statusOf, weekendLabel } from './model';
+import { statusOf, useWinners, weekendLabel } from './model';
 
 /**
  * The season as a strip: one segment per round. Finished rounds are painted in the winner's team
@@ -17,7 +17,8 @@ export function SeasonRail({ rounds, nextRound }: { rounds: RaceEvent[]; nextRou
   const done = rounds.filter((e) => statusOf(e, nextRound) === 'done').length;
   const total = rounds.length;
   const shown = hot ?? rounds.find((e) => e.round === nextRound) ?? rounds[rounds.length - 1];
-  const winners = useMemo(() => Object.fromEntries(rounds.filter((e) => statusOf(e, nextRound) === 'done').map((e) => [e.round, podiumOf(e.round)[0]])), [rounds, nextRound]);
+  const doneRounds = useMemo(() => rounds.filter((e) => statusOf(e, nextRound) === 'done').map((e) => e.round), [rounds, nextRound]);
+  const winners = useWinners(doneRounds);
 
   const status = shown ? statusOf(shown, nextRound) : 'later';
   const place = shown ? placeUa(shown.slug, shown.country) : undefined;
@@ -38,7 +39,7 @@ export function SeasonRail({ rounds, nextRound }: { rounds: RaceEvent[]; nextRou
           {shown && place && (
             <>
               <span className="font-semibold text-ink">{place.city}</span>, {weekendLabel(shown)}
-              {status === 'done' && winners[shown.round] && <> — виграв {winners[shown.round].last}</>}
+              {status === 'done' && winners[shown.round] && <> — виграв {winners[shown.round]?.last}</>}
               {status === 'next' && <> — наступний</>}
             </>
           )}

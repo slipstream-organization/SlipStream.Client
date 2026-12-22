@@ -1,9 +1,11 @@
 import { useMemo, type CSSProperties } from 'react';
-import type { RaceEvent, SessionKind } from '../../shared/model/types';
-import { generateWeekend } from '../../shared/mock/results';
+import type { RaceEvent, RaceWeekendResult, SessionKind } from '../../shared/model/types';
+import { api } from '../../shared/api';
+import { driverDisplay } from '../../shared/api/standings';
+import { useData } from '../../shared/lib/useData';
 import { REAL_LAPS } from '../../shared/mock/trackRecords';
 import { CIRCUITS } from '../../shared/data/circuits';
-import { DRIVER_BY_CODE, TEAM_BY_ID, isCompleted, raceStart } from '../../shared/mock/season';
+import { isCompleted, raceStart } from '../../shared/mock/season';
 import { UA_NAMES } from '../../shared/mock/articles';
 import { formatLapTime } from '../../shared/lib/utils';
 
@@ -30,14 +32,38 @@ export function statusOf(e: RaceEvent, nextRound: number | undefined): Status {
   return e.round === nextRound ? 'next' : 'later';
 }
 
-/** Who won and who stood next to them — from the classification, in the team colours. */
-export function podiumOf(round: number) {
-  return generateWeekend(round)
-    .race.slice(0, 3)
+export interface PodiumEntry {
+  code: string;
+  position: number;
+  time: string;
+  last: string;
+  color: string;
+  team: string;
+}
+
+/** Who won and who stood next to them — from the real classification, in the colours of the team they raced for. */
+export function podiumOf(result: RaceWeekendResult | undefined): PodiumEntry[] {
+  if (!result) return [];
+  return result.race
+    .filter((r) => r.position !== null && r.position <= 3)
+    .sort((a, b) => a.position! - b.position!)
     .map((r) => {
-      const d = DRIVER_BY_CODE[r.driverCode];
-      return { code: r.driverCode, position: r.position!, time: r.time, last: UA_NAMES[r.driverCode]?.[1] ?? d.lastName, color: TEAM_BY_ID[d.teamId].color, team: TEAM_BY_ID[d.teamId].name };
+      const d = driverDisplay({ id: r.driverCode, teamId: r.teamId });
+      return { code: r.driverCode, position: r.position!, time: r.time, last: UA_NAMES[r.driverCode]?.[1] ?? d.lastName, color: d.color, team: d.teamName };
     });
+}
+
+/** Podium of a finished round (GET .../results); empty while loading, for unfinished rounds or without results. */
+export function usePodium(round: number, done: boolean): PodiumEntry[] {
+  const { data } = useData(() => (done ? api.result(round) : Promise.resolve(undefined)), [round, done]);
+  return useMemo(() => podiumOf(data), [data]);
+}
+
+/** Winner of every given finished round, keyed by round. */
+export function useWinners(rounds: number[]): Record<number, PodiumEntry | undefined> {
+  const key = rounds.join(',');
+  const { data } = useData(() => Promise.all(rounds.map((r) => api.result(r).catch(() => undefined))), [key]);
+  return useMemo(() => Object.fromEntries(rounds.map((r, i) => [r, podiumOf(data?.[i])[0]])), [data, rounds]);
 }
 
 /** Track facts for an upcoming round: length, laps, lap record. */

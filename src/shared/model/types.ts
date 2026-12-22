@@ -244,11 +244,12 @@ export interface DriverMedia {
 /* ── Race report (GET /v1/seasons/{year}/events/{round}/race-report) ───────────────────────── */
 
 /** Pirelli: S/M/H slicks, I = intermediate, W = full wet. */
-export type TyreCompound = 'S' | 'M' | 'H' | 'I' | 'W';
+/** Compound names as OpenF1 sends them; anything else (UNKNOWN, TEST_UNKNOWN…) is drawn neutral. */
+export type TyreCompound = 'SOFT' | 'MEDIUM' | 'HARD' | 'INTERMEDIATE' | 'WET';
 
 export interface Stint {
   driverCode: string;
-  compound: TyreCompound;
+  compound: string;
   /** first and last lap of the stint, inclusive */
   fromLap: number;
   toLap: number;
@@ -256,42 +257,27 @@ export interface Stint {
 
 export interface PitStop {
   driverCode: string;
+  /** lap the driver came in on */
   lap: number;
-  /** stationary time, seconds */
-  stationary: number;
-  /** time lost in the pit lane, seconds */
-  pitLane: number;
+  /** seconds in the pit lane; null when the source has no record of the stop */
+  pitLane: number | null;
+  /** seconds stationary; null when the source does not give it */
+  stationary: number | null;
 }
 
-export type RaceMomentKind = 'start' | 'lead' | 'sc' | 'vsc' | 'red' | 'pit' | 'dnf' | 'fastest' | 'finish';
+export type NeutralisationKind = 'sc' | 'vsc' | 'red';
 
-export interface RaceMoment {
-  lap: number;
-  kind: RaceMomentKind;
-  text: string;
-  driverCode?: string;
-  /** neutralisations: last lap under SC / VSC */
-  endLap?: number;
-}
-
+/** GET /v1/seasons/{year}/events/{round}/report */
 export interface RaceReport {
   round: number;
   laps: number;
-  winnerTime: string;
-  weather: { air: number; track: number; humidity: number; wind: number; rainChance: number };
-  /** position after each lap; index 0 = grid. null = not running (retired) */
+  /** index 0 = grid slot, index n = position after lap n; null = not running */
   positions: Record<string, (number | null)[]>;
-  /** gap to the leader after each lap, seconds; index 0 = 0. null = retired or a lap down */
-  gaps: Record<string, (number | null)[]>;
-  /** lap times, index 0 = lap 1 */
-  lapTimes: Record<string, number[]>;
+  /** seconds, index 0 = lap 1; null = no time for that lap */
+  lapTimes: Record<string, (number | null)[]>;
   stints: Stint[];
   pitStops: PitStop[];
-  neutralisations: { kind: 'sc' | 'vsc'; fromLap: number; toLap: number }[];
-  fastestLaps: { driverCode: string; time: number; lap: number }[];
+  neutralisations: { kind: NeutralisationKind; fromLap: number; toLap: number }[];
+  /** top speed through the speed trap, fastest first */
   speedTrap: { driverCode: string; kmh: number }[];
-  moments: RaceMoment[];
-  dnfReasons: Record<string, string>;
-  driverOfDay: { driverCode: string; share: number };
-  bestPitStop: PitStop;
 }

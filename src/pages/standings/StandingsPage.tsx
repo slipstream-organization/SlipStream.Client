@@ -195,8 +195,7 @@ function DriversTable({ rows }: { rows: StandingRow[] }) {
   return (
     <>
       {rows[0] && <Leader row={rows[0]} kind="drivers" />}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted">Натисни на пілота, щоб відкрити його сторінку: статистика, біографія, новини</p>
+      <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
         <Link to="/championship" className="flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-accent-ink hover:underline">
           Хто ще може стати чемпіоном <ChevronRight className="h-3.5 w-3.5" />
         </Link>
@@ -246,7 +245,6 @@ function TeamsTable({ rows }: { rows: StandingRow[] }) {
   return (
     <>
       {rows[0] && <Leader row={rows[0]} kind="constructors" />}
-      <p className="mb-2 text-xs text-muted">Натисни на команду, щоб побачити статистику сезону та історію</p>
       <div className="card overflow-hidden">
         {rows.map((r, i) => {
           const t = teamDisplay(r);

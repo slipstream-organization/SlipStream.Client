@@ -39,8 +39,10 @@ export function RacePage() {
   const ev = race.data;
   const done = isCompleted(ev);
 
-  // a finished race: the post-race report (variant B — the race in one picture)
-  if (done && result.data && report.data) {
+  // a finished race: the post-race report (variant B — the race in one picture); without a report
+  // (not imported yet, or the request failed) the lap chart, tyres and stops are simply left out
+  if (done && (result.loading || report.loading)) return <PageLoader label="Завантажуємо результати…" />;
+  if (done && result.data) {
     return (
       <FocusProvider>
         <ReportHero ev={ev} result={result.data} report={report.data} />
@@ -50,7 +52,6 @@ export function RacePage() {
       </FocusProvider>
     );
   }
-  if (done && (result.loading || report.loading)) return <PageLoader label="Завантажуємо результати…" />;
   if (done) {
     return (
       <div>
@@ -188,7 +189,7 @@ function VideoPlaceholder({ title, circuitId, duration, small }: { title: string
 
 type ResultTab = 'race' | 'sprint' | 'quali' | 'grid';
 
-function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report: RaceReport }) {
+function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report?: RaceReport }) {
   const [tab, setTab] = useState<ResultTab>('race');
   const sprint = result.sprint?.length ? result.sprint : undefined;
 

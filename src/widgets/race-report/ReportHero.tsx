@@ -24,16 +24,17 @@ function headline(result: RaceWeekendResult) {
  * Variant B — the race in one picture. A headline written from the result, the key facts as a
  * single ruled line, then the lap chart across the full width: every driver's position lap by lap.
  */
-export function ReportHero({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report: RaceReport }) {
+export function ReportHero({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report?: RaceReport }) {
   const circuit = CIRCUITS[ev.circuitId];
-  // the lap chart can only draw drivers the report has a position trace for
-  const order = result.race.map((r) => r.driverCode).filter((c) => report.positions[c]);
+  // the lap chart can only draw drivers the report has a position trace with a grid slot for
+  const order = report ? result.race.map((r) => r.driverCode).filter((c) => report.positions[c]?.[0] != null) : [];
+  const teams = Object.fromEntries(result.race.map((r) => [r.driverCode, r.teamId]));
+  const retired = new Set(result.race.filter((r) => r.position === null).map((r) => r.driverCode));
   const facts: [string, string][] = [
     ['Дата', longDate(ev.endDate)],
     ['Траса', circuit?.name ?? ev.city],
-    ['Дистанція', `${ev.laps} кіл`],
-    ['Час переможця', report.winnerTime],
-    ['Повітря / траса', `${report.weather.air}° / ${report.weather.track}°`],
+    ['Дистанція', `${report?.laps ?? ev.laps} кіл`],
+    ['Час переможця', result.race[0]?.time ?? '—'],
   ];
 
   return (
@@ -58,7 +59,7 @@ export function ReportHero({ ev, result, report }: { ev: RaceEvent; result: Race
           </div>
         </div>
 
-        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-3 sm:grid-cols-3 lg:grid-cols-5">
+        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-3 sm:grid-cols-4">
           {facts.map(([k, v]) => (
             <div key={k}>
               <dt className="text-sm text-muted">{k}</dt>
@@ -67,7 +68,7 @@ export function ReportHero({ ev, result, report }: { ev: RaceEvent; result: Race
           ))}
         </dl>
 
-        <LapChart report={report} order={order} className="mt-10" />
+        {report && order.length > 0 && <LapChart report={report} order={order} teams={teams} retired={retired} className="mt-10" />}
       </div>
     </section>
   );

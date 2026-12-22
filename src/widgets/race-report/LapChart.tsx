@@ -1,27 +1,72 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { motion } from 'motion/react';
-import type { RaceReport } from '../../shared/model/types';
-import { DRIVERS, DRIVER_BY_CODE, TEAM_BY_ID } from '../../shared/mock/season';
+import type { NeutralisationKind, RaceReport } from '../../shared/model/types';
+import { driverDisplay, type DriverDisplay } from '../../shared/api/standings';
 import { cn } from '../../shared/lib/utils';
 import { dim, useFocus } from './focus';
 
-/** Second driver of each team gets a dashed line, as on TV lap charts. */
-const DASHED = new Set<string>();
-{
-  const teams = new Set<string>();
-  for (const d of DRIVERS) {
-    if (teams.has(d.teamId)) DASHED.add(d.code);
-    else teams.add(d.teamId);
-  }
+/** Name and colour of every driver in the order, with the team they raced for (drivers the roster does not know included). */
+function useDrivers(order: string[], teams: Record<string, string | undefined>) {
+  return useMemo(() => {
+    const info: Record<string, DriverDisplay> = {};
+    // second driver of each team gets a dashed line, as on TV lap charts
+    const dashed = new Set<string>();
+    const seen = new Set<string>();
+    for (const c of order) {
+      const d = driverDisplay({ id: c, teamId: teams[c] });
+      info[c] = d;
+      const team = d.teamId ?? d.teamName;
+      if (!team) continue;
+      if (seen.has(team)) dashed.add(c);
+      else seen.add(team);
+    }
+    return { info, dashed };
+  }, [order, teams]);
 }
+
+/** Neutralisation bands differ by pattern and label, not only by colour: SC solid, VSC hatched, red flag red. */
+const BAND: Record<NeutralisationKind, { label: string; title: string; style: CSSProperties }> = {
+  sc: {
+    label: 'SC',
+    title: 'Safety Car',
+    style: { background: 'color-mix(in srgb, var(--c-warning) 16%, transparent)' },
+  },
+  vsc: {
+    label: 'VSC',
+    title: 'Віртуальний Safety Car',
+    style: {
+      background:
+        'repeating-linear-gradient(135deg, color-mix(in srgb, var(--c-warning) 22%, transparent) 0 4px, transparent 4px 9px)',
+    },
+  },
+  red: {
+    label: 'RED',
+    title: 'Червоний прапор',
+    style: { background: 'color-mix(in srgb, var(--c-accent) 18%, transparent)' },
+  },
+};
 
 /**
  * Positions of every driver lap by lap — the race in one picture.
  * Lines in team colours, the winner (or the focused driver) bold; safety-car laps shaded.
  * Hover picks the driver under the pointer, click pins; the finish labels are buttons for keyboard use.
  */
-export function LapChart({ report, order, className }: { report: RaceReport; order: string[]; className?: string }) {
+export function LapChart({
+  report,
+  order,
+  teams = {},
+  retired = new Set<string>(),
+  className,
+}: {
+  report: RaceReport;
+  order: string[];
+  teams?: Record<string, string | undefined>;
+  /** classified as not finished (from the results' status); a lapped finisher is not retired */
+  retired?: Set<string>;
+  className?: string;
+}) {
   const { active, pinned, hover, toggle } = useFocus();
+  const { info, dashed } = useDrivers(order, teams);
   const box = useRef<HTMLDivElement>(null);
   const [cursor, setCursor] = useState<{ lap: number; code: string; pos: number } | null>(null);
   const N = report.laps;
@@ -51,12 +96,24 @@ export function LapChart({ report, order, className }: { report: RaceReport; ord
     [report, order],
   );
 
-  // where each line ends: finish position, or the retirement point
+  // where each line ends: the last lap the driver completed and the position there
   const finish = (c: string) => {
     const pos = report.positions[c];
     const last = pos.length - 1 - [...pos].reverse().findIndex((p) => p !== null);
-    return { lap: last, pos: pos[last]!, retired: last < N };
+    return { lap: last, pos: pos[last]!, retired: retired.has(c) };
   };
+
+  // label rows on the right: finishers in on-track order (more laps first, then position), retirements after
+  const rows = useMemo(() => {
+    const end = (c: string) => {
+      const pos = report.positions[c];
+      const lap = pos.length - 1 - [...pos].reverse().findIndex((p) => p !== null);
+      return { lap, pos: pos[lap] ?? Infinity };
+    };
+    const running = order.filter((c) => !retired.has(c)).sort((a, b) => end(b).lap - end(a).lap || end(a).pos - end(b).pos);
+    const out = order.filter((c) => retired.has(c));
+    return Object.fromEntries([...running, ...out].map((c, i) => [c, i + 1]));
+  }, [report, order, retired]);
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const r = box.current!.getBoundingClientRect();
@@ -101,11 +158,12 @@ export function LapChart({ report, order, className }: { report: RaceReport; ord
           {/* safety car / VSC bands */}
           {report.neutralisations.map((n) => (
             <div
-              key={n.fromLap}
-              className="absolute inset-y-0 bg-sector-yellow/12"
-              style={{ left: `${(x(n.fromLap - 1) / 10).toFixed(2)}%`, width: `${((x(n.toLap) - x(n.fromLap - 1)) / 10).toFixed(2)}%` }}
+              key={`${n.kind}-${n.fromLap}`}
+              title={`${BAND[n.kind].title}, кола ${n.fromLap}–${n.toLap}`}
+              className="absolute inset-y-0"
+              style={{ ...BAND[n.kind].style, left: `${(x(n.fromLap - 1) / 10).toFixed(2)}%`, width: `${((x(n.toLap) - x(n.fromLap - 1)) / 10).toFixed(2)}%` }}
             >
-              <span className="absolute -top-6 left-1 text-xs font-semibold text-muted">{n.kind === 'sc' ? 'SC' : 'VSC'}</span>
+              <span className={cn('absolute -top-6 left-1 text-xs font-semibold', n.kind === 'red' ? 'text-accent-ink' : 'text-muted')}>{BAND[n.kind].label}</span>
             </div>
           ))}
           {/* lap ticks */}
@@ -131,16 +189,15 @@ export function LapChart({ report, order, className }: { report: RaceReport; ord
             <g clipPath="url(#lapchart-reveal)">
               {/* quiet lines first, the highlighted one last so it sits on top */}
               {[...order.filter((c) => c !== lead), lead].map((c) => {
-                const team = TEAM_BY_ID[DRIVER_BY_CODE[c].teamId];
                 const on = c === lead;
                 return (
                   <path
                     key={c}
                     d={paths[c]}
                     fill="none"
-                    stroke={team.color}
+                    stroke={info[c].color}
                     strokeWidth={on ? 3.5 : 1.6}
-                    strokeDasharray={DASHED.has(c) && !on ? '7 4' : undefined}
+                    strokeDasharray={dashed.has(c) && !on ? '7 4' : undefined}
                     strokeLinejoin="round"
                     vectorEffect="non-scaling-stroke"
                     style={{ opacity: on ? 1 : active ? 0.12 : 0.45, transition: 'opacity 150ms ease-out' }}
@@ -176,29 +233,25 @@ export function LapChart({ report, order, className }: { report: RaceReport; ord
             })}
 
           {/* readout */}
-          <div aria-live="polite" className="pointer-events-none absolute right-0 top-0 rounded-sm bg-surface/90 px-2 py-1 text-sm tnum shadow-[0_0_0_1px_var(--c-line)]">
-            {cursor ? (
-              <>
-                Коло {cursor.lap} · <b>{DRIVER_BY_CODE[cursor.code].lastName}</b> P{cursor.pos}
-              </>
-            ) : (
-              <span className="text-muted">Наведіть на лінію</span>
-            )}
-          </div>
+          {cursor && (
+            <div aria-live="polite" className="pointer-events-none absolute right-0 top-0 rounded-sm bg-surface/90 px-2 py-1 text-sm tnum shadow-[0_0_0_1px_var(--c-line)]">
+              Коло {cursor.lap} · <b>{info[cursor.code]?.lastName ?? cursor.code}</b> P{cursor.pos}
+            </div>
+          )}
         </div>
 
         {/* finish order — buttons: hover previews, click pins */}
         <div className="relative">
-          {order.map((c, i) => {
+          {order.map((c) => {
             const f = finish(c);
-            const team = TEAM_BY_ID[DRIVER_BY_CODE[c].teamId];
-            const row = f.retired ? i + 1 : f.pos;
+            const d = info[c];
+            const row = rows[c];
             return (
               <button
                 key={c}
                 type="button"
                 aria-pressed={pinned === c}
-                aria-label={`${DRIVER_BY_CODE[c].firstName} ${DRIVER_BY_CODE[c].lastName}, ${f.retired ? 'не фінішував' : `P${f.pos}`}`}
+                aria-label={`${d.firstName} ${d.lastName}, ${f.retired ? 'не фінішував' : `P${f.pos}`}`}
                 onMouseEnter={() => hover(c)}
                 onMouseLeave={() => hover(null)}
                 onFocus={() => hover(c)}
@@ -210,7 +263,7 @@ export function LapChart({ report, order, className }: { report: RaceReport; ord
                 )}
                 style={{ top: `${(((row - 0.5) / P) * 100).toFixed(2)}%`, opacity: dim(active, c, 0.3) }}
               >
-                <span aria-hidden className="h-3 w-1 shrink-0" style={{ background: team.color }} />
+                <span aria-hidden className="h-3 w-1 shrink-0" style={{ background: d.color }} />
                 <span>{c}</span>
                 <span className="ml-auto text-muted">{f.retired ? 'DNF' : f.pos}</span>
               </button>

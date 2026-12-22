@@ -59,8 +59,25 @@ const toQuali = (q: QualifyingResultDto): QualiRow => ({
   q3: q.q3 ?? undefined,
 });
 
+/**
+ * One request per round for every widget that needs it at the same time (the race page, the
+ * report, the season cards); a failed request is dropped so the next call retries.
+ */
+const resultsRequests = new Map<string, Promise<RaceWeekendResult | undefined>>();
+
 /** The weekend's results; undefined until the race itself has a classification. */
-export async function getRaceResults(year: number, round: number): Promise<RaceWeekendResult | undefined> {
+export function getRaceResults(year: number, round: number): Promise<RaceWeekendResult | undefined> {
+  const key = `${year}/${round}`;
+  let request = resultsRequests.get(key);
+  if (!request) {
+    request = fetchRaceResults(year, round);
+    request.catch(() => resultsRequests.delete(key));
+    resultsRequests.set(key, request);
+  }
+  return request;
+}
+
+async function fetchRaceResults(year: number, round: number): Promise<RaceWeekendResult | undefined> {
   const dto = await orUndefined(statsHttp.get<RaceResultsDto>(`/v1/seasons/${year}/events/${round}/results`));
   if (!dto?.race?.length) return undefined;
   return {

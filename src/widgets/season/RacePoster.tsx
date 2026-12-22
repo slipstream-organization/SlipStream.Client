@@ -7,7 +7,7 @@ import { fadeUp } from '../../shared/ui/motion';
 import { TrackOutline } from '../../shared/ui/TrackOutline';
 import { placeUa } from '../../shared/mock/placesUa';
 import { cn } from '../../shared/lib/utils';
-import { circuitTransition, daysTo, plural, podiumOf, trackFacts, weekendLabel, type Status } from './model';
+import { circuitTransition, daysTo, plural, usePodium, trackFacts, weekendLabel, type Status } from './model';
 
 /**
  * A round as a poster. The circuit is the picture, the city the headline.
@@ -20,7 +20,7 @@ export function RacePoster({ event, status, now }: { event: RaceEvent; status: S
   const to = `/races/${event.round}`;
   const morph = useViewTransitionState(to);
   const done = status === 'done';
-  const podium = done ? podiumOf(event.round) : [];
+  const podium = usePodium(event.round, done);
   const winner = podium[0];
   const facts = done ? null : trackFacts(event);
   const left = daysTo(event, now);

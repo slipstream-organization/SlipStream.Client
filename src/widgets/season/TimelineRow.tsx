@@ -7,7 +7,7 @@ import { fadeUp } from '../../shared/ui/motion';
 import { TrackOutline } from '../../shared/ui/TrackOutline';
 import { placeUa } from '../../shared/mock/placesUa';
 import { cn } from '../../shared/lib/utils';
-import { circuitTransition, daysTo, plural, podiumOf, trackFacts, type Status } from './model';
+import { circuitTransition, daysTo, plural, usePodium, trackFacts, type Status } from './model';
 
 const monthShort = new Intl.DateTimeFormat('uk-UA', { month: 'short', timeZone: 'UTC' });
 
@@ -21,7 +21,7 @@ export function TimelineRow({ event, status, now }: { event: RaceEvent; status: 
   const morph = useViewTransitionState(to);
   const day = new Date(`${event.endDate}T12:00:00Z`);
   const done = status === 'done';
-  const podium = done ? podiumOf(event.round) : [];
+  const podium = usePodium(event.round, done);
   const winner = podium[0];
   const facts = done ? null : trackFacts(event);
   const left = daysTo(event, now);

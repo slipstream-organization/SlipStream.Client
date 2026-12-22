@@ -4,7 +4,6 @@
  */
 import type { ArticleContext, DriverFacts, DriverMedia, NewsItem, RaceEvent, StandingRow, StandingsHistory, TeamFacts, TeamId } from '../model/types';
 import { DRIVER_PHOTOS } from '../mock/driverMedia';
-import { raceReport } from '../mock/raceReport';
 import { driverCutout } from '../lib/media';
 import { DRIVERS, SEASON, DRIVER_BY_CODE, RACES, TEAMS, TEAM_BY_ID, isCompleted, raceStart } from '../mock/season';
 import { ARTICLES, UA_NAMES } from '../mock/articles';
@@ -17,6 +16,7 @@ import { ME } from '../mock/profile';
 import { getConstructorStandings, getDriverStandings } from './standings';
 import { getLastEvent, getNextEvent, getSeasonEvent, getSeasonEvents } from './events';
 import { getCurrentSeason, getRaceResults } from './results';
+import { getRaceReport } from './report';
 
 /**
  * Season every `/v1/seasons/{year}/...` request goes to: VITE_STATS_SEASON when set, otherwise the
@@ -284,7 +284,8 @@ export const api = {
   result: (round: number) => seasonYear().then((year) => getRaceResults(year, round)),
   /** Feeds service: GET /v1/seasons/current */
   currentSeason: () => getCurrentSeason(),
-  raceReport: (round: number) => delay(raceReport(round)),
+  /** Feeds service: GET /v1/seasons/{year}/events/{round}/report (undefined until the report is imported) */
+  raceReport: (round: number) => seasonYear().then((year) => getRaceReport(year, round)),
   news: () => delay(NEWS),
   /** Full article by slug; null when it does not exist (the page shows a not-found state). */
   newsArticle: (slug: string) => delay(buildArticle(slug)),

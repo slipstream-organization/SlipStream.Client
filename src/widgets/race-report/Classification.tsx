@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
-import type { RaceReport, RaceWeekendResult } from '../../shared/model/types';
+import type { PitStop, RaceReport, RaceWeekendResult } from '../../shared/model/types';
 import { driverDisplay } from '../../shared/api/standings';
 import { cn, formatLapTime } from '../../shared/lib/utils';
 import { StintBar } from './tyres';
@@ -30,15 +30,35 @@ function Spark({ positions, total, color }: { positions: (number | null)[]; tota
   );
 }
 
+/** Quickest timed lap of a driver: the time and the lap it was set on. */
+function bestLap(times: (number | null)[] | undefined) {
+  let best: { time: number; lap: number } | undefined;
+  (times ?? []).forEach((t, i) => {
+    if (t !== null && (!best || t < best.time)) best = { time: t, lap: i + 1 };
+  });
+  return best;
+}
+
+const stopText = (p: PitStop) =>
+  p.stationary !== null ? `${p.stationary.toFixed(1)} с` : p.pitLane !== null ? `${p.pitLane.toFixed(1)} с на піт-лейні` : '—';
+
 /**
  * The classification as a timing tower: position, places gained, team colour, driver, the race in
  * a sparkline, time or gap, laps, stops, points. Rows expand into the driver's race — strategy,
  * best lap, speed trap, stops — and hovering a row highlights the driver across the page.
  */
-export function Classification({ result, report }: { result: RaceWeekendResult; report: RaceReport }) {
+export function Classification({ result, report }: { result: RaceWeekendResult; report?: RaceReport }) {
   const [open, setOpen] = useState<string | null>(null);
   const { active, hover } = useFocus();
-  const fastest = report.fastestLaps[0];
+  const fastestCode = report
+    ? Object.keys(report.lapTimes).reduce<{ code?: string; time: number }>(
+        (acc, code) => {
+          const b = bestLap(report.lapTimes[code]);
+          return b && b.time < acc.time ? { code, time: b.time } : acc;
+        },
+        { time: Infinity },
+      ).code
+    : undefined;
 
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface">
@@ -57,10 +77,10 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
         {result.race.map((r) => {
           const d = driverDisplay({ id: r.driverCode, teamId: r.teamId });
           const gained = r.position ? r.grid - r.position : 0;
-          const stops = report.pitStops.filter((p) => p.driverCode === r.driverCode);
+          const stops = report?.pitStops.filter((p) => p.driverCode === r.driverCode) ?? [];
           const isOpen = open === r.driverCode;
-          const best = report.fastestLaps.find((f) => f.driverCode === r.driverCode);
-          const speed = report.speedTrap.find((s) => s.driverCode === r.driverCode);
+          const best = bestLap(report?.lapTimes[r.driverCode]);
+          const speed = report?.speedTrap.find((s) => s.driverCode === r.driverCode);
           const panel = `row-${r.driverCode}`;
           return (
             <li key={r.driverCode} className="border-b border-line last:border-0" style={{ opacity: dim(active, r.driverCode, 0.55), transition: 'opacity 150ms ease-out' }}>
@@ -95,14 +115,14 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
                   </span>
                 </span>
                 <span className="hidden md:block">
-                  {report.positions[r.driverCode] && <Spark positions={report.positions[r.driverCode]} total={result.race.length} color={d.color} />}
+                  {report?.positions[r.driverCode] && <Spark positions={report.positions[r.driverCode]} total={result.race.length} color={d.color} />}
                 </span>
                 <span className="text-right leading-tight">
                   <span className="block digits font-semibold">{r.position === null ? `Коло ${r.laps}` : r.time}</span>
-                  {r.position === null && <span className="block text-sm text-muted">{report.dnfReasons[r.driverCode]}</span>}
+                  {r.position === null && <span className="block text-sm text-muted">Схід</span>}
                 </span>
                 <span className="hidden text-right tnum md:block">{r.laps}</span>
-                <span className="hidden text-right tnum md:block">{stops.length}</span>
+                <span className="hidden text-right tnum md:block">{report ? stops.length : '—'}</span>
                 <span className="text-right digits font-bold">{r.points || ''}</span>
                 <ChevronDown aria-hidden className={cn('h-4 w-4 text-muted motion-safe:transition-transform motion-safe:duration-200', isOpen && 'rotate-180')} />
               </button>
@@ -121,7 +141,7 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
                   >
                     <div>
                       <p className="text-sm text-muted">Стратегія</p>
-                      <StintBar className="mt-2" stints={report.stints.filter((s) => s.driverCode === r.driverCode)} laps={report.laps} />
+                      {report && <StintBar className="mt-2" stints={report.stints.filter((s) => s.driverCode === r.driverCode)} laps={report.laps} />}
                       <p className="mt-2 text-sm text-muted">
                         Старт з P{r.grid}
                         {r.position === null ? `, зійшов на колі ${r.laps}` : `, фініш P${r.position}`}
@@ -130,7 +150,7 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
                     <div>
                       <p className="text-sm text-muted">Найкраще коло</p>
                       {best ? (
-                        <p className={cn('digits mt-1 text-lg font-bold', fastest?.driverCode === r.driverCode && 'text-fastest')}>
+                        <p className={cn('digits mt-1 text-lg font-bold', fastestCode === r.driverCode && 'text-fastest')}>
                           {formatLapTime(best.time)} <span className="text-sm font-normal text-muted">коло {best.lap}</span>
                         </p>
                       ) : (
@@ -143,12 +163,14 @@ export function Classification({ result, report }: { result: RaceWeekendResult; 
                     </div>
                     <div>
                       <p className="text-sm text-muted">Піт-стопи</p>
-                      {stops.length ? (
+                      {!report ? (
+                        <p className="mt-1 text-sm">—</p>
+                      ) : stops.length ? (
                         <ul className="mt-1 space-y-0.5 text-sm tnum">
                           {stops.map((p) => (
                             <Fragment key={p.lap}>
                               <li>
-                                Коло {p.lap}: <b>{p.stationary.toFixed(1)} с</b>
+                                Коло {p.lap}: <b>{stopText(p)}</b>
                               </li>
                             </Fragment>
                           ))}
