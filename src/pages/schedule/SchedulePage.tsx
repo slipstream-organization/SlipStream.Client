@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { LayoutGrid, Rows3 } from 'lucide-react';
-import { api, getNextRace } from '../../shared/api';
+import { api, isCompleted } from '../../shared/api';
 import { useData } from '../../shared/lib/useData';
 import { Segmented } from '../../shared/ui/atoms';
 import { Skeleton, SkeletonCards } from '../../shared/ui/Skeleton';
@@ -33,7 +33,8 @@ export function SchedulePage() {
   const { data, error, reload } = useData(api.calendar);
   const [params, setParams] = useSearchParams();
   const now = useNow(60_000);
-  const next = getNextRace();
+  // next round from the API calendar: the first race that is not finished yet
+  const next = data?.find((e) => !e.testing && !isCompleted(e));
 
   const show = (SHOWS as string[]).includes(params.get('show') ?? '') ? (params.get('show') as Show) : 'all';
   const view: View = params.get('view') === 'timeline' ? 'timeline' : 'posters';

@@ -9,7 +9,7 @@
  */
 import type { PitStop, RaceMoment, RaceReport, Stint, TyreCompound } from '../model/types';
 import { formatLapTime, mulberry32 } from '../lib/utils';
-import { RACES } from './season';
+import { mockRace } from './season';
 import { generateWeekend } from './results';
 import { UA_NAMES } from './articles';
 
@@ -29,7 +29,7 @@ function parseRaceTime(s: string) {
 
 export function raceReport(round: number): RaceReport | null {
   if (cache.has(round)) return cache.get(round)!;
-  const ev = RACES.find((r) => r.round === round);
+  const ev = mockRace(round);
   if (!ev) return null;
 
   const res = generateWeekend(round);

@@ -5,11 +5,12 @@ import { ChevronDown, ChevronRight, LineChart, Table2 } from 'lucide-react';
 import { driverPhoto, teamCar } from '../../shared/lib/media';
 import { TeamStatsPanel } from '../../widgets/driver-stats/TeamStatsPanel';
 import { api } from '../../shared/api';
+import { driverDisplay, teamDisplay } from '../../shared/api/standings';
 import { useData } from '../../shared/lib/useData';
-import { DRIVERS, DRIVER_BY_CODE, SEASON, TEAMS, TEAM_BY_ID } from '../../shared/mock/season';
+import { DRIVERS, SEASON } from '../../shared/mock/season';
 import type { StandingRow, StandingsHistory, TeamId } from '../../shared/model/types';
 import { DriverBadge, Flag, Segmented } from '../../shared/ui/atoms';
-import { SkeletonRows } from '../../shared/ui/Skeleton';
+import { WheelLoader, useLoaderGate } from '../../shared/ui/WheelLoader';
 import { StateBlock } from '../../shared/ui/StateBlock';
 import { Button } from '../../shared/ui/Button';
 import { StandingsChart, type ChartSeries } from '../../widgets/standings-chart/StandingsChart';
@@ -28,6 +29,9 @@ export function StandingsPage() {
   const drivers = useData(api.driverStandings);
   const teams = useData(api.constructorStandings);
   const current = kind === 'drivers' ? drivers.data : teams.data;
+  const failed = (kind === 'drivers' ? drivers : teams).error;
+  // Keeps the wheel up for LOADER_MIN_VISIBLE_MS once shown, so a fast response doesn't flash it.
+  const showLoader = useLoaderGate(!current && !failed);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-10 md:px-6">
@@ -73,8 +77,8 @@ export function StandingsPage() {
         </AnimatePresence>
       </div>
 
-      {!current ? (
-        (kind === 'drivers' ? drivers : teams).error ? (
+      {!current || showLoader ? (
+        failed ? (
           <StateBlock
             kind="error"
             title="Не вдалося завантажити таблицю"
@@ -82,8 +86,8 @@ export function StandingsPage() {
             action={<Button onClick={(kind === 'drivers' ? drivers : teams).reload}>Спробувати ще раз</Button>}
           />
         ) : (
-          <div className="card p-4 md:p-6">
-            <SkeletonRows rows={10} />
+          <div className="card grid min-h-80 place-items-center p-6">
+            <WheelLoader size="md" label="Завантажуємо таблицю…" />
           </div>
         )
       ) : (
@@ -107,11 +111,13 @@ export function StandingsPage() {
  * from the left edge under a colour wash, so the name and the points always sit on clean colour.
  */
 function Leader({ row, kind }: { row: StandingRow; kind: Kind }) {
-  const teamId = kind === 'drivers' ? DRIVER_BY_CODE[row.id].teamId : (row.id as TeamId);
-  const color = TEAM_BY_ID[teamId].color;
+  const info = kind === 'drivers' ? driverDisplay(row) : undefined;
+  const team = teamDisplay(row);
+  const teamId = (info ? info.teamId : row.id) as TeamId;
+  const color = info ? info.color : team.color;
   const fg = onColor(color);
-  const name = kind === 'drivers' ? `${DRIVER_BY_CODE[row.id].firstName} ${DRIVER_BY_CODE[row.id].lastName}` : TEAM_BY_ID[teamId].fullName;
-  const driver = kind === 'drivers' ? DRIVER_BY_CODE[row.id] : undefined;
+  const name = info ? `${info.firstName} ${info.lastName}`.trim() : team.fullName;
+  const driver = info?.driver;
   return (
     <div className="relative isolate mb-6 overflow-hidden" style={{ background: color, color: fg }}>
       {driver ? (
@@ -197,8 +203,7 @@ function DriversTable({ rows }: { rows: StandingRow[] }) {
       </div>
       <div className="card overflow-hidden">
         {rows.map((r, i) => {
-          const d = DRIVER_BY_CODE[r.id];
-          const team = TEAM_BY_ID[d.teamId];
+          const d = driverDisplay(r);
           return (
             <motion.div
               key={r.id}
@@ -209,21 +214,21 @@ function DriversTable({ rows }: { rows: StandingRow[] }) {
             >
               <Link to={`/drivers/${r.id}`} className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2 md:gap-5">
                 <span className={cn('w-7 font-mono text-lg font-bold', i < 3 ? 'text-ink' : 'text-muted')}>{r.position}</span>
-                <span className="h-9 w-1 rounded-full transition-all group-hover:w-1.5" style={{ background: team.color }} />
-                <DriverBadge code={r.id} size={36} />
+                <span className="h-9 w-1 rounded-full transition-all group-hover:w-1.5" style={{ background: d.color }} />
+                <DriverBadge code={r.id} src={r.headshotUrl} size={36} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 font-bold">
-                    <span className="hidden sm:inline">{d.firstName}</span>
+                    {d.firstName && <span className="hidden sm:inline">{d.firstName}</span>}
                     <span className="uppercase transition-colors group-hover:text-accent-ink">{d.lastName}</span>
-                    <Flag code={d.country} className="h-4 w-4 ring-1" />
-                    {d.rookie && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold uppercase text-muted">rookie</span>}
+                    {d.driver && <Flag code={d.driver.country} className="h-4 w-4 ring-1" />}
+                    {d.driver?.rookie && <span className="rounded bg-surface-2 px-1.5 text-xs font-bold uppercase text-muted">rookie</span>}
                   </div>
-                  <div className="text-xs text-muted">{team.name}</div>
+                  <div className="text-xs text-muted">{d.teamName}</div>
                 </div>
                 <div className="hidden w-24 text-center font-mono text-xs text-muted sm:block">
                   {r.wins}W · {r.podiums}P
                 </div>
-                <PointsBar value={r.points} max={max} color={team.color} delay={i * 0.03} />
+                <PointsBar value={r.points} max={max} color={d.color} delay={i * 0.03} />
                 <span className="w-14 text-right font-mono text-lg font-bold">{r.points}</span>
                 <ChevronRight className="h-4 w-4 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent-ink" />
               </Link>
@@ -244,8 +249,8 @@ function TeamsTable({ rows }: { rows: StandingRow[] }) {
       <p className="mb-2 text-xs text-muted">Натисни на команду, щоб побачити статистику сезону та історію</p>
       <div className="card overflow-hidden">
         {rows.map((r, i) => {
-          const t = TEAM_BY_ID[r.id as TeamId];
-          const pair = DRIVERS.filter((d) => d.teamId === t.id);
+          const t = teamDisplay(r);
+          const pair = DRIVERS.filter((d) => d.teamId === r.id);
           const isOpen = open === r.id;
           return (
             <motion.div
@@ -287,7 +292,7 @@ function TeamsTable({ rows }: { rows: StandingRow[] }) {
                     exit={{ opacity: 0, transition: { duration: 0.15 } }}
                     transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <TeamStatsPanel id={t.id} />
+                    {t.team ? <TeamStatsPanel id={t.team.id} /> : <p className="px-4 pb-4 text-sm text-muted">Статистика команди поки недоступна</p>}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -301,14 +306,15 @@ function TeamsTable({ rows }: { rows: StandingRow[] }) {
 
 function ChartView({ kind, history, table, mode }: { kind: Kind; history: StandingsHistory; table: StandingRow[]; mode: Mode }) {
   const allSeries: ChartSeries[] = useMemo(() => {
-    if (kind === 'constructors') return TEAMS.map((t) => ({ id: t.id, label: t.name, color: t.color }));
-    const seen = new Set<TeamId>();
-    return DRIVERS.map((d) => {
-      const dashed = seen.has(d.teamId); // second driver of a team gets a dashed line
-      seen.add(d.teamId);
-      return { id: d.code, label: d.code, color: TEAM_BY_ID[d.teamId].color, dashed };
+    if (kind === 'constructors') return table.map((r) => { const t = teamDisplay(r); return { id: r.id, label: t.name, color: t.color }; });
+    const seen = new Set<string>();
+    return table.map((r) => {
+      const d = driverDisplay(r);
+      const dashed = !!d.teamId && seen.has(d.teamId); // second driver of a team gets a dashed line
+      if (d.teamId) seen.add(d.teamId);
+      return { id: r.id, label: r.id, color: d.color, dashed };
     });
-  }, [kind]);
+  }, [kind, table]);
 
   const [selected, setSelected] = useState<string[]>(() => table.slice(0, kind === 'drivers' ? 6 : 5).map((r) => r.id));
   const shown = allSeries.filter((s) => selected.includes(s.id));
@@ -330,7 +336,7 @@ function ChartView({ kind, history, table, mode }: { kind: Kind; history: Standi
               className={cn('flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition', on ? 'border-transparent bg-surface-2 text-ink' : 'border-line text-muted hover:text-ink')}
             >
               <span className="h-2 w-2 rounded-full" style={{ background: on ? s.color : 'transparent', boxShadow: `inset 0 0 0 1.5px ${s.color}` }} />
-              {kind === 'drivers' ? r.id : TEAM_BY_ID[r.id as TeamId].name}
+              {s.label}
             </button>
           );
         })}

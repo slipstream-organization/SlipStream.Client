@@ -5,7 +5,7 @@
  * grid-position effect; odds are the share of simulations where each outcome happened.
  * Deterministic per round, so the page is stable between reloads. Replace with a real model/API later.
  */
-import { DRIVERS, DRIVER_PACE, RACES } from '../../shared/mock/season';
+import { DRIVERS, DRIVER_PACE, RACES, mockRace } from '../../shared/mock/season';
 import { generateWeekend } from '../../shared/mock/results';
 import { isCompleted } from '../../shared/mock/season';
 import { REAL_LAPS } from '../../shared/mock/trackRecords';
@@ -71,7 +71,7 @@ const cache = new Map<number, RacePreview>();
 export function predictRace(round: number): RacePreview {
   const hit = cache.get(round);
   if (hit) return hit;
-  const ev = RACES.find((r) => r.round === round)!;
+  const ev = mockRace(round);
   const rand = mulberry32(round * 4219 + 7);
   const form = formScores(round);
   const refs = REAL_LAPS[ev.circuitId];

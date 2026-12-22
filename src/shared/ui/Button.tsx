@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
-import { Loader2 } from 'lucide-react';
+import { WheelLoader } from './WheelLoader';
 import { cn } from '../lib/utils';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'inverse';
@@ -56,7 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
       className={buttonClass(variant, className)}
       {...rest}
     >
-      {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+      {loading && <WheelLoader size="sm" delay={0} decorative />}
       {children}
     </button>
   );

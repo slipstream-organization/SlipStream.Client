@@ -6,7 +6,8 @@ import { useData } from '../../shared/lib/useData';
 import { BOLD_OPTIONS, type BingoCell } from '../../shared/mock/game';
 import { DRIVERS, DRIVER_BY_CODE, RACES, TEAM_BY_ID } from '../../shared/mock/season';
 import { Countdown } from '../../widgets/countdown/Countdown';
-import { DriverBadge, Flag, Loader, SectionTitle } from '../../shared/ui/atoms';
+import { DriverBadge, Flag, SectionTitle } from '../../shared/ui/atoms';
+import { WheelLoader } from '../../shared/ui/WheelLoader';
 import { fadeUp, stagger } from '../../shared/ui/motion';
 import { useToast } from '../../shared/ui/Toast';
 import { cn } from '../../shared/lib/utils';
@@ -280,7 +281,7 @@ function PredictionLeaderboard() {
         </h3>
         <p className="mb-4 text-xs text-muted">Сума очок за всі етапи сезону</p>
         {!data ? (
-          <Loader className="py-6" />
+          <div className="grid place-items-center py-6"><WheelLoader size="md" /></div>
         ) : (
           <motion.ol variants={stagger(0.04)} initial="hidden" animate="show" className="space-y-1">
             {data.map((u) => (
@@ -348,7 +349,7 @@ function SeasonBingo() {
       />
       <p className="-mt-3 mb-6 max-w-2xl text-sm text-muted">Картка заповнюється автоматично: щойно подія стається на етапі — клітинка закривається штампом. Збери лінію по горизонталі, вертикалі або діагоналі.</p>
       {!data ? (
-        <Loader />
+        <div className="grid min-h-64 place-items-center"><WheelLoader size="md" label="Завантажуємо картку…" /></div>
       ) : (
         <motion.div variants={stagger(0.03)} initial="hidden" whileInView="show" viewport={{ once: true, margin: '-100px' }} className="mx-auto grid max-w-4xl grid-cols-5 gap-1.5 sm:gap-3">
           {data.map((cell, i) => (

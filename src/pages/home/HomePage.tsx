@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { api, raceStart } from '../../shared/api';
+import { driverDisplay, teamDisplay } from '../../shared/api/standings';
 import { useData } from '../../shared/lib/useData';
 import { Countdown, StartLights } from '../../widgets/countdown/Countdown';
 import { NewsCard } from '../../widgets/news/NewsCard';
@@ -16,7 +17,7 @@ import { EASE_OUT, MOTION, stagger } from '../../shared/ui/motion';
 import { DRIVER_BY_CODE, RACES, SEASON, TEAM_BY_ID } from '../../shared/mock/season';
 import { BOLD_OPTIONS } from '../../shared/mock/game';
 import { generateWeekend } from '../../shared/mock/results';
-import type { NewsItem, TeamId } from '../../shared/model/types';
+import type { NewsItem } from '../../shared/model/types';
 import { formatDateRange } from '../../shared/lib/utils';
 
 /**
@@ -55,8 +56,8 @@ export function HomePage() {
               title="Пілоти"
               caption={`Після ${drivers.data.history.rounds.length} етапів`}
               rows={drivers.data.table.slice(0, 8).map((r) => {
-                const d = DRIVER_BY_CODE[r.id];
-                return { id: r.id, code: r.id, name: `${d.firstName[0]}. ${d.lastName}`, color: TEAM_BY_ID[d.teamId].color, points: r.points, href: `/drivers/${r.id}` };
+                const d = driverDisplay(r);
+                return { id: r.id, code: r.id, name: d.firstName ? `${d.firstName[0]}. ${d.lastName}` : d.lastName, color: d.color, points: r.points, href: `/drivers/${r.id}` };
               })}
             />
           ) : (
@@ -66,7 +67,7 @@ export function HomePage() {
             <StandingsTower
               title="Конструктори"
               rows={teams.data.table.slice(0, 5).map((r) => {
-                const t = TEAM_BY_ID[r.id as TeamId];
+                const t = teamDisplay(r);
                 return { id: r.id, name: t.name, color: t.color, points: r.points };
               })}
             />

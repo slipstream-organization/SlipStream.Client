@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { driverPhoto } from '../lib/media';
 import { DRIVER_BY_CODE, TEAM_BY_ID } from '../mock/season';
 import type { TeamId } from '../model/types';
@@ -16,24 +16,28 @@ export function Flag({ code, className }: { code: string; className?: string }) 
   );
 }
 
-/** Driver headshot on a team-coloured disc; falls back to the race number if the photo fails. */
-export function DriverBadge({ code, size = 32, className }: { code: string; size?: number; className?: string }) {
+/**
+ * Driver headshot on a team-coloured disc. `src` (the backend's photo) is tried first, then the
+ * F1 media CDN by driver code; if both fail, the race number shows.
+ */
+export function DriverBadge({ code, src: given, size = 32, className }: { code: string; src?: string; size?: number; className?: string }) {
   const d = DRIVER_BY_CODE[code];
   const color = d ? TEAM_BY_ID[d.teamId].color : '#888';
-  const [failed, setFailed] = useState(false);
-  const src = driverPhoto(code, size > 64 ? '4col' : '1col');
+  const sources = [given, driverPhoto(code, size > 64 ? '4col' : '1col')].filter((s): s is string => !!s);
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = sources.find((s) => !failed.includes(s));
   return (
     <span
       className={cn('relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-mono font-bold text-black', className)}
       style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, #fff8, transparent 60%), ${color}`, fontSize: size * 0.38 }}
     >
       {d?.number ?? '?'}
-      {src && !failed && (
+      {src && (
         <img decoding="async"
           src={src}
           alt={d ? `${d.firstName} ${d.lastName}` : ''}
           loading="lazy"
-          onError={() => setFailed(true)}
+          onError={() => setFailed((f) => [...f, src])}
           className="absolute inset-0 h-full w-full scale-[1.35] object-cover object-top"
           style={{ background: color, transformOrigin: '50% 0%' }}
         />
@@ -104,25 +108,3 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Waits 100ms before showing so fast loads never flash; keeps its height so nothing jumps. */
-export function Loader({ className }: { className?: string }) {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setShow(true), 100);
-    return () => clearTimeout(t);
-  }, []);
-  return (
-    <div role="status" aria-busy="true" aria-label="Завантаження" className={cn('flex items-center justify-center py-20', className)}>
-      <div className={cn('flex gap-1.5 transition-opacity duration-150', show ? 'opacity-100' : 'opacity-0')}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <motion.span
-            key={i}
-            className="h-2 w-6 skew-x-[-20deg] bg-f1-red"
-            animate={{ opacity: [0.15, 1, 0.15] }}
-            transition={{ duration: 1, repeat: Infinity, delay: i * 0.12 }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}

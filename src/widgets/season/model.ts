@@ -15,6 +15,7 @@ export const SESSION_UA: Record<SessionKind, string> = {
   SPRINT: 'Спринт',
   QUALI: 'Кваліфікація',
   RACE: 'Гонка',
+  TEST: 'Тести',
 };
 
 /** Shared name: the poster's circuit morphs into the circuit in the race page's hero (View Transition). */

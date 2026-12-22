@@ -4,7 +4,7 @@
  * at any lap, projects the order N laps ahead and at the flag from the expected pace and
  * the stops each driver still has to make. In production `actual` comes from live timing.
  */
-import { DRIVERS, DRIVER_PACE, RACES } from '../../shared/mock/season';
+import { DRIVERS, DRIVER_PACE, mockRace } from '../../shared/mock/season';
 import { mulberry32 } from '../../shared/lib/utils';
 import { predictRace, type Compound } from './racePrediction';
 
@@ -41,7 +41,7 @@ const cache = new Map<number, LiveRace>();
 export function simulateLive(round: number): LiveRace {
   const hit = cache.get(round);
   if (hit) return hit;
-  const ev = RACES.find((r) => r.round === round)!;
+  const ev = mockRace(round);
   const preview = predictRace(round);
   const rand = mulberry32(round * 911 + 3);
   const L = ev.laps;

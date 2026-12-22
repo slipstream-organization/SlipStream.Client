@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { LogIn } from 'lucide-react';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { safeReturnUrl } from '../../shared/api/identity';
-import { Loader } from '../../shared/ui/atoms';
+import { PageLoader } from '../../shared/ui/WheelLoader';
 import { fadeUp, stagger } from '../../shared/ui/motion';
 
 const ERRORS: Record<string, string> = {
@@ -18,7 +18,7 @@ export function LoginPage() {
   const returnUrl = safeReturnUrl(params.get('returnUrl'));
   const error = params.get('error');
 
-  if (status === 'loading') return <Loader className="py-40" />;
+  if (status === 'loading') return <PageLoader />;
   if (status === 'authenticated') return <Navigate to={returnUrl} replace />;
 
   return (

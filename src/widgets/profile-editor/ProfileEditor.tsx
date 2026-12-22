@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
+import { WheelLoader } from '../../shared/ui/WheelLoader';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { HANDLE_PATTERN, identity, type ProfilePatch, type CurrentUser } from '../../shared/api/identity';
 import { errorMessage, fieldErrors } from '../../shared/api/http';
@@ -130,7 +131,7 @@ export function ProfileEditor({ user, onClose }: { user: CurrentUser; onClose: (
           error={handleError}
           hint={handleHint}
           adornment={
-            handleChanged && handleState === 'checking' ? <Loader2 className="h-4 w-4 animate-spin text-muted" aria-label="Перевіряємо нік" />
+            handleChanged && handleState === 'checking' ? <WheelLoader size="sm" delay={0} label="Перевіряємо нік" />
             : handleChanged && handleState === 'free' ? <Check className="h-4 w-4 text-positive" aria-hidden />
             : null
           }

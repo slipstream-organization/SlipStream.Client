@@ -14,6 +14,13 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
+      // stats service — strips the /stats prefix, so /stats/v1/... → https://localhost:7001/v1/...
+      '/stats': {
+        target: 'https://localhost:7001',
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/stats/, ''),
+      },
       '/v1': {
         target: 'https://localhost:7000',
         changeOrigin: true,

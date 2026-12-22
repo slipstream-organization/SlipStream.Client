@@ -1,6 +1,6 @@
 import type { QualiRow, RaceResultRow, RaceWeekendResult } from '../model/types';
 import { formatLapTime, formatRaceTime, mulberry32 } from '../lib/utils';
-import { DRIVERS, DRIVER_PACE, RACES } from './season';
+import { DRIVERS, DRIVER_PACE, mockRace } from './season';
 
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
@@ -27,7 +27,7 @@ export function generateWeekend(round: number): RaceWeekendResult {
   const hit = cache.get(round);
   if (hit) return hit;
 
-  const event = RACES.find((r) => r.round === round)!;
+  const event = mockRace(round);
   const rand = mulberry32(round * 7919 + 2026);
 
   // ---- Qualifying

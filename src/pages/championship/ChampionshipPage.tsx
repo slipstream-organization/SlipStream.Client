@@ -21,6 +21,8 @@ const OUT_GREY = '#8a8d94';
 export function ChampionshipPage() {
   const [tab, setTab] = useState<Tab>('maths');
   const { data, error, reload } = useData(api.driverStandings);
+  // title maths and the forecast run on the local roster (pace, names) — skip drivers it does not know yet
+  const rosterTable = data?.table.filter((r) => DRIVER_BY_CODE[r.id]) ?? [];
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-10 md:px-6">
@@ -46,7 +48,7 @@ export function ChampionshipPage() {
       ) : (
         <AnimatePresence mode="wait">
           <motion.div key={tab} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
-            {tab === 'maths' ? <MathsView table={data.table} history={data.history} /> : <ForecastView table={data.table} history={data.history} />}
+            {tab === 'maths' ? <MathsView table={rosterTable} history={data.history} /> : <ForecastView table={rosterTable} history={data.history} />}
           </motion.div>
         </AnimatePresence>
       )}

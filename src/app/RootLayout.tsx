@@ -1,8 +1,8 @@
 import { useLayoutEffect } from 'react';
-import { Link, useLocation, useOutlet } from 'react-router-dom';
+import { Link, useLocation, useNavigation, useOutlet } from 'react-router-dom';
+import { WheelLoader } from '../shared/ui/WheelLoader';
 import { motion } from 'motion/react';
 import { Header } from '../widgets/header/Header';
-import { Footer } from '../widgets/footer/Footer';
 import { EASE_OUT, MOTION } from '../shared/ui/motion';
 
 /**
@@ -15,6 +15,8 @@ import { EASE_OUT, MOTION } from '../shared/ui/motion';
 export function RootLayout() {
   const location = useLocation();
   const outlet = useOutlet();
+  // a lazy route's code is being fetched; WheelLoader's own delay keeps fast navigations clean
+  const navigating = useNavigation().state === 'loading';
 
   // layout effect: scroll before the browser paints (and before a View Transition snapshots the page)
   useLayoutEffect(() => {
@@ -35,7 +37,7 @@ export function RootLayout() {
       >
         {outlet}
       </motion.main>
-      <Footer />
+      {navigating && <WheelLoader size="lg" fullscreen label="Завантажуємо сторінку…" />}
     </div>
   );
 }

@@ -12,7 +12,8 @@ import { useData } from '../../shared/lib/useData';
 import type { UserLap, UserProfile } from '../../shared/mock/profile';
 import { DRIVER_BY_CODE, RACES, SEASON, TEAM_BY_ID } from '../../shared/mock/season';
 import type { Driver, Team, TeamId } from '../../shared/model/types';
-import { Flag, Loader, SectionTitle, Segmented } from '../../shared/ui/atoms';
+import { Flag, SectionTitle, Segmented } from '../../shared/ui/atoms';
+import { PageLoader } from '../../shared/ui/WheelLoader';
 import { fadeUp, stagger } from '../../shared/ui/motion';
 import { TrackOutline } from '../../shared/ui/TrackOutline';
 import { CIRCUITS } from '../../shared/data/circuits';
@@ -29,7 +30,7 @@ export function ProfilePage() {
   const { user } = useAuth();
   const { data: stats } = useData(api.me);
   const [editing, setEditing] = useState(false);
-  if (!stats || !user) return <Loader className="py-40" />;
+  if (!stats || !user) return <PageLoader label="Завантажуємо профіль…" />;
 
   const me: UserProfile = {
     ...stats,

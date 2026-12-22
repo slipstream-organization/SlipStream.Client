@@ -21,11 +21,16 @@ export interface Driver {
   rookie?: boolean;
 }
 
-export type SessionKind = 'FP1' | 'FP2' | 'FP3' | 'SQ' | 'SPRINT' | 'QUALI' | 'RACE';
+export type SessionKind = 'FP1' | 'FP2' | 'FP3' | 'SQ' | 'SPRINT' | 'QUALI' | 'RACE' | 'TEST';
+
+/** Status the Feeds service computes for an event / session. */
+export type EventStatus = 'upcoming' | 'live' | 'completed';
 
 export interface Session {
   kind: SessionKind;
   start: string; // ISO UTC
+  end?: string; // ISO UTC, when the API knows it
+  status?: EventStatus;
 }
 
 export interface RaceEvent {
@@ -44,6 +49,10 @@ export interface RaceEvent {
   testing?: boolean;
   /** sprint weekend: FP1 → sprint qualifying → sprint → qualifying → race */
   sprint?: boolean;
+  /** set when the event came from the Feeds API */
+  status?: EventStatus;
+  /** short name, e.g. "Australian Grand Prix" (API only) */
+  name?: string;
 }
 
 export interface RaceResultRow {
@@ -177,6 +186,12 @@ export interface StandingRow {
   points: number;
   wins: number;
   podiums: number;
+  /** extra display data sent by the stats API */
+  name?: string;
+  teamId?: string;
+  teamName?: string;
+  color?: string;
+  headshotUrl?: string;
 }
 
 export interface StandingsHistory {

@@ -150,8 +150,20 @@ export const CALENDAR: RaceEvent[] = SEEDS.map((s) => ({
 
 export const RACES = CALENDAR.filter((e) => !e.testing);
 
+/**
+ * Local round data for the mock generators (results, report, predictions). The calendar now comes
+ * from the Feeds API and can have rounds the mock does not (e.g. 23 rounds vs 22) — fall back to the
+ * last local round with the requested number instead of crashing on `undefined`.
+ */
+export const mockRace = (round: number): RaceEvent =>
+  RACES.find((r) => r.round === round) ?? { ...RACES[RACES.length - 1], round };
+
 export const raceStart = (e: RaceEvent) =>
   new Date(e.sessions.find((x) => x.kind === 'RACE')?.start ?? `${e.endDate}T14:00:00Z`).getTime();
 
-/** A round counts as finished ~2h after lights out. */
-export const isCompleted = (e: RaceEvent, now = Date.now()) => raceStart(e) + 2 * 3600_000 < now;
+/**
+ * A round counts as finished ~2h after lights out. Events from the Feeds API carry their own
+ * `status` — that wins, unless the caller asks about a specific moment (`now`).
+ */
+export const isCompleted = (e: RaceEvent, now?: number) =>
+  now === undefined && e.status ? e.status === 'completed' : raceStart(e) + 2 * 3600_000 < (now ?? Date.now());

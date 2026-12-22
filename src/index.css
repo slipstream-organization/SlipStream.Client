@@ -648,3 +648,68 @@ html.theme-switching::view-transition-new(root) {
  * @font-face { font-family: "Mako"; src: url("/fonts/Mako-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
  * @font-face { font-family: "Mako"; src: url("/fonts/Mako-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
  */
+
+/*
+ * WheelLoader (shared/ui/WheelLoader.tsx): F1 wheel spinning on running asphalt, smoke trailing back.
+ * Only transform and opacity animate; gradients and the edge mask are static.
+ */
+:root {
+  --wl-tyre: #1a1b1f;
+  --wl-tyre-edge: rgba(255, 255, 255, 0.06);
+  --wl-sidewall-mark: rgba(255, 255, 255, 0.16);
+  --wl-rim: #3a3e46;
+  --wl-cover: #c9ccd2;
+  --wl-cover-slot: #6b707a;
+  --wl-nut: #101114;
+  --wl-glint: rgba(255, 255, 255, 0.2);
+  --wl-asphalt: #cfd0ca;
+  --wl-mark: #8d9097;
+  --wl-smoke: #8e939b; /* paper: grey smoke */
+}
+.dark {
+  --wl-tyre: #15161a;
+  --wl-tyre-edge: rgba(244, 244, 241, 0.24); /* outline so the black tyre reads on asphalt */
+  --wl-sidewall-mark: rgba(244, 244, 241, 0.2);
+  --wl-rim: #2b2f36;
+  --wl-cover: #a2a7b0;
+  --wl-cover-slot: #4a4f58;
+  --wl-nut: #f4f4f1;
+  --wl-glint: rgba(255, 255, 255, 0.16);
+  --wl-asphalt: #2a2e35;
+  --wl-mark: rgba(244, 244, 241, 0.38);
+  --wl-smoke: #eceef1; /* asphalt: light smoke */
+}
+.wheel-loader .wl-spin,
+.wheel-loader .wl-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* one turn ≈ 1.1 s; the lane marks move at the same surface speed (2π·34 units per turn) */
+@keyframes wl-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes wl-ground {
+  to { transform: translateX(-24px); }
+}
+@keyframes wl-puff {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3); }
+  18% { opacity: var(--o); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--s)); }
+}
+@keyframes wl-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+.wheel-loader .wl-spin { animation: wl-spin 1.1s linear infinite; }
+.wheel-loader .wl-ground { animation: wl-ground 0.124s linear infinite; }
+.wheel-loader .wl-puff {
+  opacity: 0;
+  animation: wl-puff var(--d) cubic-bezier(0.16, 1, 0.3, 1) var(--delay) infinite;
+}
+/* reduced motion: a still wheel, no smoke, a slow opacity pulse */
+@media (prefers-reduced-motion: reduce) {
+  .wheel-loader .wl-spin,
+  .wheel-loader .wl-ground { animation: none; }
+  .wheel-loader .wl-smoke { display: none; }
+  .wheel-loader .wl-svg { animation: wl-pulse 1.6s ease-in-out infinite; }
+}

@@ -6,7 +6,7 @@ import type { ArticleContext, DriverFacts, DriverMedia, NewsItem, RaceEvent, Sta
 import { DRIVER_PHOTOS } from '../mock/driverMedia';
 import { raceReport } from '../mock/raceReport';
 import { driverCutout } from '../lib/media';
-import { CALENDAR, DRIVERS, DRIVER_BY_CODE, RACES, TEAMS, TEAM_BY_ID, isCompleted, raceStart } from '../mock/season';
+import { DRIVERS, SEASON, DRIVER_BY_CODE, RACES, TEAMS, TEAM_BY_ID, isCompleted, raceStart } from '../mock/season';
 import { ARTICLES, UA_NAMES } from '../mock/articles';
 import { TEAM_HISTORY, type TeamHistory } from '../mock/teamHistory';
 import { CAREERS, type CareerBase } from '../mock/careers';
@@ -14,6 +14,11 @@ import { generateWeekend } from '../mock/results';
 import { NEWS } from '../mock/content';
 import { BINGO, PREDICTION_LEADERBOARD } from '../mock/game';
 import { ME } from '../mock/profile';
+import { getConstructorStandings, getDriverStandings } from './standings';
+import { getLastEvent, getNextEvent, getSeasonEvent, getSeasonEvents } from './events';
+
+/** Season the standings are requested for (`/v1/seasons/{season}/...`). */
+const STATS_SEASON = Number(import.meta.env.VITE_STATS_SEASON ?? SEASON);
 
 const SHORT: Record<string, string> = {
   australia: 'AUS', china: 'CHN', japan: 'JPN', miami: 'MIA', canada: 'CAN', monaco: 'MON', barcelona: 'BAR',
@@ -252,17 +257,21 @@ function buildArticle(slug: string): NewsItem | null {
 export const api = {
   driverStats: (code: string) => delay(getDriverStats(code), 60),
   driverMedia: (code: string) => delay(driverMedia(code), 60),
-  calendar: () => delay(CALENDAR),
-  nextRace: () => delay(getNextRace()),
-  lastRace: () => delay(getLastRace()),
-  race: (round: number) => delay(getRaceByRound(round)),
+  /** Feeds service: GET /v1/seasons/{year}/events */
+  calendar: () => getSeasonEvents(STATS_SEASON),
+  /** Feeds service: GET /v1/events/next (undefined when the season is over) */
+  nextRace: () => getNextEvent(),
+  /** Feeds service: GET /v1/events/last */
+  lastRace: () => getLastEvent(),
+  /** Feeds service: GET /v1/seasons/{year}/events/{round} */
+  race: (round: number) => getSeasonEvent(STATS_SEASON, round),
   result: (round: number) => delay(getResult(round)),
   raceReport: (round: number) => delay(raceReport(round)),
   news: () => delay(NEWS),
   /** Full article by slug; null when it does not exist (the page shows a not-found state). */
   newsArticle: (slug: string) => delay(buildArticle(slug)),
-  driverStandings: () => delay(computeStandings('drivers')),
-  constructorStandings: () => delay(computeStandings('constructors')),
+  driverStandings: () => getDriverStandings(STATS_SEASON),
+  constructorStandings: () => getConstructorStandings(STATS_SEASON),
   bingo: () => delay(BINGO.map((c) => ({ ...c, done: !!c.free || (!!c.fulfilledRound && completedRaces().some((r) => r.round === c.fulfilledRound)) }))),
   predictionLeaderboard: () => delay(PREDICTION_LEADERBOARD),
   me: () => delay(ME),

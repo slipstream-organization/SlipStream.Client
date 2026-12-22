@@ -13,6 +13,11 @@ const IDENTITY_API_URL: string = import.meta.env.VITE_IDENTITY_API_URL ?? '';
 
 export const identityHttp = axios.create({ baseURL: IDENTITY_API_URL, withCredentials: true });
 
+/** Stats service (standings etc.). In dev it goes through the Vite proxy `/stats` → https://localhost:7001. */
+const STATS_API_URL: string = import.meta.env.VITE_STATS_API_URL ?? '/stats';
+
+export const statsHttp = axios.create({ baseURL: STATS_API_URL });
+
 const expiredListeners = new Set<() => void>();
 
 export function onSessionExpired(listener: () => void) {

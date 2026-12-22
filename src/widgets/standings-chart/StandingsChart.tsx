@@ -31,7 +31,7 @@ export function StandingsChart({ history, series, mode, maxPosition }: Props) {
       labels: history.rounds.map((r) => r.label),
       datasets: series.map((s) => ({
         label: s.label,
-        data: history.series[s.id][mode],
+        data: history.series[s.id]?.[mode] ?? [],
         borderColor: s.color,
         backgroundColor: s.color,
         borderDash: s.dashed ? [6, 4] : undefined,
@@ -80,7 +80,7 @@ export function StandingsChart({ history, series, mode, maxPosition }: Props) {
           : {
               reverse: true,
               min: 1,
-              max: Math.min(maxPosition, Math.max(3, ...series.flatMap((s) => history.series[s.id].positions)) + 1),
+              max: Math.min(maxPosition, Math.max(3, ...series.flatMap((s) => history.series[s.id]?.positions ?? [])) + 1),
               grid: { color: grid },
               ticks: { color: muted, stepSize: 1, callback: (v) => `P${v}`, font: { family: nums, size: 12 } },
               border: { display: false },

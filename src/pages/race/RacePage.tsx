@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Box, Clapperboard, Film, Play, Target, Timer } from 'lucide-react';
+import { ArrowLeft, Clapperboard, Film, Gamepad2, Play, Target, Timer } from 'lucide-react';
 import { api, isCompleted, raceStart } from '../../shared/api';
 import { useData } from '../../shared/lib/useData';
-import { DRIVER_BY_CODE, SEASON, TEAM_BY_ID } from '../../shared/mock/season';
+import { DRIVER_BY_CODE, TEAM_BY_ID } from '../../shared/mock/season';
 import { HIGHLIGHTS } from '../../shared/mock/content';
 import type { RaceEvent, RaceReport, RaceWeekendResult, SessionKind } from '../../shared/model/types';
 import { FocusProvider } from '../../widgets/race-report/focus';
@@ -12,16 +12,15 @@ import { circuitTransition } from '../../widgets/season/model';
 import { ReportHero } from '../../widgets/race-report/ReportHero';
 import { ReportPodium } from '../../widgets/race-report/ReportPodium';
 import { Classification } from '../../widgets/race-report/Classification';
-import { DriverBadge, Flag, Loader, Segmented } from '../../shared/ui/atoms';
+import { DriverBadge, Flag, Segmented } from '../../shared/ui/atoms';
+import { PageLoader } from '../../shared/ui/WheelLoader';
 import { fadeUp, stagger } from '../../shared/ui/motion';
 import { TrackOutline } from '../../shared/ui/TrackOutline';
 import { CIRCUITS } from '../../shared/data/circuits';
-import { LapSimulator } from '../../widgets/lap-simulator';
+import { PixelReplay } from '../../widgets/pixel-replay';
 import { AiPreview } from '../../widgets/ai-preview/AiPreview';
 import { LivePredictor } from '../../widgets/ai-preview/LivePredictor';
 import { LiveTiming } from '../../widgets/live-timing/LiveTiming';
-import { GHOST_POLE, GHOST_RECORD, MAIN_CAR } from '../../widgets/lap-simulator/ghosts';
-import { referenceGhosts } from '../../shared/mock/trackRecords';
 import { PoleChallengeButton } from '../../features/pole-challenge/PoleChallenge';
 import { Countdown } from '../../widgets/countdown/Countdown';
 import { cn, formatDateRange } from '../../shared/lib/utils';
@@ -32,7 +31,7 @@ export function RacePage() {
   const result = useData(() => api.result(round), [round]);
   const report = useData(() => api.raceReport(round), [round]);
 
-  if (race.loading) return <Loader className="py-40" />;
+  if (race.loading) return <PageLoader label="Завантажуємо етап…" />;
   if (!race.data) return <div className="py-40 text-center text-muted">Етап не знайдено</div>;
 
   const ev = race.data;
@@ -49,7 +48,7 @@ export function RacePage() {
       </FocusProvider>
     );
   }
-  if (done) return <Loader className="py-40" />;
+  if (done) return <PageLoader />;
 
   return (
     <div>
@@ -112,7 +111,7 @@ function HeroStat({ label, value, wide }: { label: string; value: string; wide?:
 
 type Media = 'sim' | 'video' | 'highlights';
 
-function MediaPanel({ ev, lapTime, driverCode, upcoming }: { ev: RaceEvent; lapTime: number; driverCode?: string; upcoming?: boolean }) {
+function MediaPanel({ ev, upcoming }: { ev: RaceEvent; upcoming?: boolean }) {
   const [media, setMedia] = useState<Media>('sim');
   return (
     <section>
@@ -123,7 +122,7 @@ function MediaPanel({ ev, lapTime, driverCode, upcoming }: { ev: RaceEvent; lapT
           value={media}
           onChange={setMedia}
           options={[
-            { value: 'sim', label: <><Box className="h-3.5 w-3.5" /> 3D</> },
+            { value: 'sim', label: <><Gamepad2 className="h-3.5 w-3.5" /> Реплей</> },
             { value: 'video', label: <><Film className="h-3.5 w-3.5" /> Відео</> },
             { value: 'highlights', label: <><Clapperboard className="h-3.5 w-3.5" /> Хайлайти</> },
           ]}
@@ -132,14 +131,7 @@ function MediaPanel({ ev, lapTime, driverCode, upcoming }: { ev: RaceEvent; lapT
       <AnimatePresence mode="wait">
         <motion.div key={media} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.25 }}>
           {media === 'sim' && (
-            <LapSimulator
-              circuitId={ev.circuitId}
-              title={`${SEASON} ${ev.country} GP · ${upcoming ? 'Reference lap' : 'Qualifying'}`}
-              runs={[
-                { label: upcoming ? 'Орієнтир поулу' : `Поул ${SEASON}`, detail: driverCode, lapTime, color: MAIN_CAR },
-                ...referenceGhosts(ev.circuitId, { pole: GHOST_POLE, record: GHOST_RECORD }),
-              ]}
-            />
+            <PixelReplay circuitId={ev.circuitId} />
           )}
           {media === 'video' && <VideoPlaceholder title={`${ev.country} GP — ${upcoming ? 'onboard preview' : 'pole lap onboard'}`} circuitId={ev.circuitId} />}
           {media === 'highlights' && (
@@ -182,7 +174,6 @@ type ResultTab = 'race' | 'quali' | 'grid';
 
 function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceWeekendResult; report: RaceReport }) {
   const [tab, setTab] = useState<ResultTab>('race');
-  const pole = result.qualifying[0];
 
   return (
     <>
@@ -209,7 +200,7 @@ function CompletedWeekend({ ev, result, report }: { ev: RaceEvent; result: RaceW
           </motion.div>
         </AnimatePresence>
       </section>
-      <MediaPanel ev={ev} lapTime={result.poleTime} driverCode={pole.driverCode} />
+      <MediaPanel ev={ev} />
     </>
   );
 }
@@ -301,6 +292,7 @@ const SESSION_LABEL: Record<SessionKind, string> = {
   SPRINT: 'Спринт',
   QUALI: 'Кваліфікація',
   RACE: 'Гонка',
+  TEST: 'Тести',
 };
 
 function UpcomingWeekend({ ev }: { ev: RaceEvent }) {
@@ -345,7 +337,7 @@ function UpcomingWeekend({ ev }: { ev: RaceEvent }) {
           <LivePredictor round={ev.round} />
         </>
       ) : (
-        <MediaPanel ev={ev} lapTime={ev.poleLapTime} upcoming />
+        <MediaPanel ev={ev} upcoming />
       )}
     </>
   );

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { identity, safeReturnUrl } from '../../shared/api/identity';
-import { Loader } from '../../shared/ui/atoms';
+import { PageLoader } from '../../shared/ui/WheelLoader';
 
 const exchanged = new Set<string>();
 
@@ -25,5 +25,5 @@ export function AuthCallbackPage() {
   }, [code, returnUrl, navigate, reload]);
 
   if (!code) return <Navigate to="/login?error=session_failed" replace />;
-  return <Loader className="py-40" />;
+  return <PageLoader label="Входимо…" />;
 }

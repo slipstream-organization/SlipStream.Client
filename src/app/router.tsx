@@ -13,11 +13,14 @@ import { LoginPage } from '../pages/login/LoginPage';
 import { AuthCallbackPage } from '../pages/auth/AuthCallbackPage';
 import { RequireAuth } from './RequireAuth';
 import { ArticlePage } from '../pages/news/ArticlePage';
+import { WheelLoader } from '../shared/ui/WheelLoader';
 
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <RootLayout />,
+    // first paint while a lazy route's code is fetched on direct entry (e.g. opening /lab/lap-3d)
+    HydrateFallback: () => <WheelLoader size="lg" fullscreen />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'news/:slug', element: <ArticlePage /> },
